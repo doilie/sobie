@@ -7,6 +7,7 @@ playwright-report/
 test-results/
 package-lock.json
 supabase/.temp/
+.env*
 
 # Spec Kit docs and tooling keep their own formatting
 .specify/
@@ -14,3 +15,6 @@ supabase/.temp/
 specs/
 CLAUDE.md
 README.md
+
+# Supabase CLI-managed config keeps its own formatting
+supabase/config.jsonc

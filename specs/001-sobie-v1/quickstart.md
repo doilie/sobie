@@ -5,17 +5,17 @@
 ## Prerequisites
 
 - Node LTS, npm
-- Supabase CLI (`npm install -g supabase` or the standalone binary) and Docker, for `supabase start`
-- A Google OAuth client (test credentials) for sign-in, configured in the local Supabase Auth settings — see `research.md` §5
+- Docker, for `npx supabase start` (the Supabase CLI itself is an `npm install`-ed devDependency, invoked via `npx`, not a global/standalone install)
+- A Google OAuth client (test credentials) for sign-in: set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` before `npx supabase start` — see `research.md` §5 and `supabase/config.jsonc`
 - The owner's anonymised answer-key fixture at `tests/answer-key/2026-09.json` (generated once, locally, per `plan.md`'s Answer Key section — never the real spreadsheet)
 
 ## Setup
 
 ```bash
 npm install
-cp .env.example .env.local        # fill NEXT_PUBLIC_SUPABASE_URL / ANON_KEY from `supabase start` output
-supabase start                    # local Postgres + Auth + Storage
-supabase db reset                 # applies supabase/migrations and supabase/seed.sql
+cp .env.example .env.local        # fill NEXT_PUBLIC_SUPABASE_URL / PUBLISHABLE_KEY from `npx supabase start` output
+npx supabase start                # local Postgres + Auth + Storage
+npx supabase db reset             # applies supabase/migrations and supabase/seed.sql
 npm run dev                       # http://localhost:3000
 ```
 
