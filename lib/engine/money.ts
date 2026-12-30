@@ -26,7 +26,7 @@ function rateFor(code: string, rates: CurrencyRate[]): CurrencyRate {
 }
 
 // Half-up, away from zero: the sign matching convention for money (constitution I).
-function roundHalfUp(value: number): number {
+export function roundHalfUp(value: number): number {
   return value < 0 ? -Math.round(-value) : Math.round(value);
 }
 

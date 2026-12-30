@@ -1,3 +1,5 @@
+import { BASE_CURRENCY, roundHalfUp, type Money } from "@/lib/engine/money";
+
 export type SpendingPeriod = { start: string; end: string };
 
 // Periods older than this (relative to "today") are dropped so the list doesn't grow forever.
@@ -70,4 +72,34 @@ export function currentPeriod(
   const match = periods.find((p) => p.start <= today && today <= p.end);
   if (!match) throw new Error(`No spending period covers ${today}`);
   return match;
+}
+
+// SP-2: an envelope with a future starts_on is pending until that date arrives; from that day
+// on (inclusive) it's active. No starts_on at all means it's never pending.
+export function isEnvelopePending(
+  envelope: { startsOn?: string },
+  today: string,
+): boolean {
+  return envelope.startsOn !== undefined && envelope.startsOn > today;
+}
+
+// SP-1: spendable per day = spendable cash now (every non-pending spendable envelope's balance,
+// SP-2) divided by days left in the current period, inclusive of today.
+export function perDayAllowance(
+  spendableEnvelopes: { balance: Money; pending: boolean }[],
+  period: SpendingPeriod,
+  today: string,
+): Money {
+  const counted = spendableEnvelopes.filter((e) => !e.pending);
+  const currency = counted[0]?.balance.currency ?? BASE_CURRENCY;
+  const totalMinor = counted.reduce((sum, e) => sum + e.balance.amountMinor, 0);
+  const daysLeft =
+    daysBetween(parseISODate(today), parseISODate(period.end)) + 1;
+  return { amountMinor: roundHalfUp(totalMinor / daysLeft), currency };
+}
+
+// SP-7: the mood follows the per-day allowance against the low threshold - strictly below is
+// worried, at or above is happy.
+export function mood(perDay: Money, threshold: Money): "happy" | "worried" {
+  return perDay.amountMinor < threshold.amountMinor ? "worried" : "happy";
 }

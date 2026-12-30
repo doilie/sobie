@@ -66,7 +66,7 @@
 **Independent Test**: With spendable envelopes set up, log spending and adding money, check the per-day figure and mood, then run a rollover and confirm the carried-over amounts.
 
 - [X] T040 [US2] Write failing tests in `tests/engine/periods.test.ts` for spending periods with the 15-day month-end split (SP-3), then implement `lib/engine/periods.ts` (`buildSpendingPeriods`, `currentPeriod` per `contracts/engine-api.md`)
-- [ ] T041 [US2] Write failing tests in `tests/engine/periods.test.ts` for per-day allowance, `data-model.md``envelopes.starts_on` pending exclusion, and mood (SP-1, SP-2, SP-7), then implement `perDayAllowance`/`isEnvelopePending`/`mood` in `lib/engine/periods.ts`
+- [X] T041 [US2] Write failing tests in `tests/engine/periods.test.ts` for per-day allowance, `data-model.md``envelopes.starts_on` pending exclusion, and mood (SP-1, SP-2, SP-7), then implement `perDayAllowance`/`isEnvelopePending`/`mood` in `lib/engine/periods.ts`
 - [ ] T042 [US2] Spend screen (`app/(app)/spend/page.tsx`) hero, projection chart and envelope tiles in `components/spend/`
 - [ ] T043 [US2] Add-transaction form (`components/spend/add-transaction-sheet.tsx`) calling `lib/actions/transactions.ts` (`logSpend`, `addMoney`, `undoTransaction`), writing `data-model.md``transactions.amount`/`occurred_at`/`description`/`category_id` (SP-5, SP-6)
 - [ ] T044 [US2] Rollover confirm screen (`components/spend/rollover-sheet.tsx`) and `lib/engine/rollover.ts` (`planRollover`, `applyRollover`), honoring `data-model.md``envelopes.rolls_into_envelope_id`/`rolls_into_account_id`, wired to `lib/actions/rollover.ts` (`previewRollover`, `confirmRollover`) (SP-3, SP-4)
