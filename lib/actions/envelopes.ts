@@ -98,3 +98,79 @@ export async function moveBetweenEnvelopes(
   if (error) return { ok: false, reason: error.message };
   return { ok: true, transactionIds: [data[0].id, data[1].id] };
 }
+
+const createEnvelopeGroupSchema = z.object({
+  name: z.string().trim().min(1, "Enter a group name.").max(60),
+});
+
+type CreateEnvelopeGroupResult =
+  | { ok: true; group: { id: string; name: string } }
+  | { ok: false; reason: string };
+
+// Not in contracts/server-actions.md, same gap as T031's createBank: an envelope needs a group
+// to belong to (or an explicit null, for spendable) before T034's setup guide can create one.
+export async function createEnvelopeGroup(
+  input: z.infer<typeof createEnvelopeGroupSchema>,
+): Promise<CreateEnvelopeGroupResult> {
+  const parsed = createEnvelopeGroupSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: parsed.error.issues[0].message };
+  }
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+
+  const { count } = await supabase
+    .from("envelope_groups")
+    .select("id", { count: "exact", head: true });
+
+  const { data, error } = await supabase
+    .from("envelope_groups")
+    .insert({
+      household_id: householdId,
+      name: parsed.data.name,
+      sort: count ?? 0,
+    })
+    .select("id, name")
+    .single();
+  if (error) return { ok: false, reason: error.message };
+  return { ok: true, group: data };
+}
+
+const createEnvelopeSchema = z.object({
+  groupId: z.string().uuid().nullable(),
+  name: z.string().trim().min(1, "Enter an envelope name.").max(60),
+  kind: z.enum(["spendable", "fund", "cc_payment", "card_budget"]),
+  startsOn: z.string().trim().nullable(),
+});
+
+export type CreateEnvelopeInput = z.infer<typeof createEnvelopeSchema>;
+
+type CreateEnvelopeResult =
+  | { ok: true; envelope: { id: string; name: string } }
+  | { ok: false; reason: string };
+
+export async function createEnvelope(
+  input: CreateEnvelopeInput,
+): Promise<CreateEnvelopeResult> {
+  const parsed = createEnvelopeSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: parsed.error.issues[0].message };
+  }
+  const { groupId, name, kind, startsOn } = parsed.data;
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+
+  const { data, error } = await supabase
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      group_id: groupId,
+      name,
+      kind,
+      starts_on: startsOn || null,
+    })
+    .select("id, name")
+    .single();
+  if (error) return { ok: false, reason: error.message };
+  return { ok: true, envelope: data };
+}

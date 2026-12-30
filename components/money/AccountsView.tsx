@@ -27,7 +27,7 @@ type AccountRow = {
 
 export type BankGroup = { id: string; name: string; accounts: AccountRow[] };
 
-function AccountFields({
+export function AccountFields({
   initial,
   banks,
   currencies,
