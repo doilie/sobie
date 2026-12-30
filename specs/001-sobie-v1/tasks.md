@@ -25,7 +25,7 @@ Every task is one branch and one pull request. Tests named by rule ID are writte
 
 ## Phase 3: Database and auth (blocks all stories)
 
-- [ ] T020 Migrations for households, profiles, currencies, banks, accounts, envelope groups, envelopes, transactions, categories — done when `db reset` applies cleanly
+- [ ] T020 Migrations for households, profiles, currencies, banks, accounts, envelope groups, envelopes, transactions, categories, settings — done when `db reset` applies cleanly
 - [ ] T021 RLS policies and `current_household()`; tests that one household cannot read another's rows — done when DB tests pass
 - [ ] T022 Trigger locking transactions older than one month (constitution III) with a test — done when the test passes
 - [ ] T023 Google sign-in; first sign-in creates a household and profile (AC-1) — done when a Playwright test signs in with a test Google user against the dev project
@@ -47,6 +47,7 @@ Every task is one branch and one pull request. Tests named by rule ID are writte
 - [ ] T043 [US2] Add transaction form (spend and add money) with undo (SP-5, SP-6)
 - [ ] T044 [US2] Rollover confirm screen and engine (SP-3, SP-4)
 - [ ] T045 [US2] Recent spending by day and History screen
+- [ ] T046 [US2] Settings: edit low daily spend threshold and streak target, from More → Settings (SP-7) — done when changing the threshold updates the Spend mood live
 
 ## Phase 6: US3 Payroll budget
 
