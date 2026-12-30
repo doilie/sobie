@@ -1,0 +1,16 @@
+node_modules/
+.next/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+package-lock.json
+supabase/.temp/
+
+# Spec Kit docs and tooling keep their own formatting
+.specify/
+.claude/
+specs/
+CLAUDE.md
+README.md

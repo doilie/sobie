@@ -12,7 +12,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the Next.js + TypeScript app (strict mode, ESLint, Prettier) at the repo root — done when `npm run build` passes
+- [X] T001 Create the Next.js + TypeScript app (strict mode, ESLint, Prettier) at the repo root — done when `npm run build` passes
 - [ ] T002 [P] Add Tailwind with the prototype's theme tokens (colours, Fredoka + Inter, radii) in `tailwind.config.ts` — done when a sample page matches the prototype's Spend header
 - [ ] T003 [P] Add Vitest and Playwright with npm scripts (`vitest.config.ts`, `playwright.config.ts`) — done when an empty test suite runs in both
 - [ ] T004 [P] Add GitHub Actions CI (`.github/workflows/ci.yml`): lint, type-check, Vitest, Playwright — done when CI runs on a pull request
