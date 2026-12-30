@@ -71,7 +71,7 @@
 - [X] T043 [US2] Add-transaction form (`components/spend/add-transaction-sheet.tsx`) calling `lib/actions/transactions.ts` (`logSpend`, `addMoney`, `undoTransaction`), writing `data-model.md``transactions.amount`/`occurred_at`/`description`/`category_id` (SP-5, SP-6)
 - [X] T044 [US2] Rollover confirm screen (`components/spend/rollover-sheet.tsx`) and `lib/engine/rollover.ts` (`planRollover`, `applyRollover`), honoring `data-model.md``envelopes.rolls_into_envelope_id`/`rolls_into_account_id`, wired to `lib/actions/rollover.ts` (`previewRollover`, `confirmRollover`) (SP-3, SP-4)
 - [X] T045 [US2] Recent spending by day (`components/spend/recent-spending.tsx`) and History screen (`app/(app)/more/history/page.tsx`)
-- [ ] T046 [US2] Settings screen (`app/(app)/more/settings/page.tsx`) editing `data-model.md``settings.low_daily_threshold`/`streak_target` (SP-7) — done when changing the threshold updates the Spend mood live
+- [X] T046 [US2] Settings screen (`app/(app)/more/settings/page.tsx`) editing `data-model.md``settings.low_daily_threshold`/`streak_target` (SP-7) — done when changing the threshold updates the Spend mood live
 
 **Checkpoint**: Spend is usable end-to-end; US1 still works independently.
 
