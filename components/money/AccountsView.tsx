@@ -1,8 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, type CSSProperties, type MutableRefObject } from "react";
+import { useRef, type MutableRefObject } from "react";
 import { useShell } from "@/components/shell/ShellContext";
+import {
+  LIQUIDITY_LABEL,
+  cardStyle,
+  inputStyle,
+  labelStyle,
+  primaryButtonStyle,
+  secondaryButtonStyle,
+} from "@/components/money/styles";
 import {
   createAccount,
   createBank,
@@ -18,53 +26,6 @@ type AccountRow = {
 };
 
 export type BankGroup = { id: string; name: string; accounts: AccountRow[] };
-
-const LIQUIDITY_LABEL: Record<Liquidity, string> = {
-  liquid: "Liquid",
-  long_term: "Long-Term",
-  invested: "Invested",
-};
-
-const cardStyle: CSSProperties = {
-  borderRadius: "24px",
-  border: "1px solid #ECE7DC",
-  background: "#FFFFFF",
-};
-
-const inputStyle: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "12px 14px",
-  borderRadius: "14px",
-  border: "1px solid #DAD6CB",
-  fontSize: "15px",
-  fontFamily: "inherit",
-};
-
-const labelStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "6px",
-  fontSize: "13px",
-  fontWeight: 600,
-  color: "#5B6661",
-};
-
-const primaryButtonStyle: CSSProperties = {
-  border: 0,
-  borderRadius: "999px",
-  padding: "10px 18px",
-  background: "#F2B544",
-  color: "#1B1B1F",
-  fontWeight: 700,
-  cursor: "pointer",
-};
-
-const secondaryButtonStyle: CSSProperties = {
-  ...primaryButtonStyle,
-  background: "#FFFFFF",
-  border: "1px solid #DAD6CB",
-};
 
 function AccountFields({
   initial,
@@ -142,14 +103,10 @@ function AccountFields({
 }
 
 export function AccountsView({
-  totals,
-  total,
   bankGroups,
   banks,
   currencies,
 }: {
-  totals: { liquid: string; long_term: string; invested: string };
-  total: string;
   bankGroups: BankGroup[];
   banks: { id: string; name: string }[];
   currencies: string[];
@@ -258,7 +215,6 @@ export function AccountsView({
   return (
     <div
       style={{
-        padding: "24px",
         display: "flex",
         flexDirection: "column",
         gap: "18px",
@@ -297,44 +253,6 @@ export function AccountsView({
           >
             + Add account
           </button>
-        </div>
-      </div>
-
-      <div
-        style={{
-          ...cardStyle,
-          padding: "20px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "12px",
-        }}
-      >
-        <span style={{ fontSize: "13px", color: "#5B6661", fontWeight: 600 }}>
-          Total in pesos
-        </span>
-        <span
-          style={{
-            fontFamily: "'Fredoka', Inter, sans-serif",
-            fontSize: "30px",
-            fontWeight: 600,
-          }}
-        >
-          {total}
-        </span>
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-          {(["liquid", "long_term", "invested"] as const).map((k) => (
-            <div
-              key={k}
-              style={{ display: "flex", flexDirection: "column", gap: "2px" }}
-            >
-              <span style={{ fontSize: "12px", color: "#5B6661" }}>
-                {LIQUIDITY_LABEL[k]}
-              </span>
-              <span style={{ fontSize: "15px", fontWeight: 700 }}>
-                {totals[k]}
-              </span>
-            </div>
-          ))}
         </div>
       </div>
 
