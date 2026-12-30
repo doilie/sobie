@@ -4,6 +4,10 @@ import {
   EnvelopeTiles,
   type SpendableEnvelopeTile,
 } from "@/components/spend/EnvelopeTiles";
+import {
+  RolloverSheet,
+  type RolloverLineDisplay,
+} from "@/components/spend/rollover-sheet";
 import { SpendHero, type SpendHeroData } from "@/components/spend/SpendHero";
 import { cardStyle } from "@/components/money/styles";
 import {
@@ -11,7 +15,7 @@ import {
   envelopeBalance,
   type Transaction as LedgerTransaction,
 } from "@/lib/engine/ledger";
-import { formatMoney } from "@/lib/engine/money";
+import { formatMoney, type Money } from "@/lib/engine/money";
 import {
   buildSpendingPeriods,
   currentPeriod,
@@ -20,6 +24,10 @@ import {
   perDayAllowance,
   type SpendingPeriod,
 } from "@/lib/engine/periods";
+import {
+  planRollover,
+  type SpendableEnvelope as RolloverEnvelope,
+} from "@/lib/engine/rollover";
 import { createClient } from "@/lib/supabase/server";
 
 function daysBetweenISO(fromISO: string, toISO: string): number {
@@ -46,10 +54,13 @@ export default async function SpendPage() {
     { data: payrolls },
     { data: settings },
     { data: categories },
+    { data: allEnvelopes },
   ] = await Promise.all([
     supabase
       .from("envelopes")
-      .select("id, name, kind, starts_on")
+      .select(
+        "id, name, kind, starts_on, rolls_into_envelope_id, rolls_into_account_id",
+      )
       .eq("kind", "spendable"),
     supabase
       .from("transactions")
@@ -61,6 +72,9 @@ export default async function SpendPage() {
     supabase.from("payrolls").select("pay_date").order("pay_date"),
     supabase.from("settings").select("low_daily_threshold").maybeSingle(),
     supabase.from("categories").select("id, name").order("name"),
+    // A rollover target (rolls_into_envelope_id) can be any envelope, not just a spendable one,
+    // so its display name needs this unfiltered lookup rather than the spendable-only query above.
+    supabase.from("envelopes").select("id, name"),
   ]);
 
   const rates = (currencies ?? []).map((c) => ({
@@ -70,11 +84,18 @@ export default async function SpendPage() {
   }));
   const currencyByCode = new Map((currencies ?? []).map((c) => [c.code, c]));
   const accountById = new Map((accounts ?? []).map((a) => [a.id, a]));
+  const envelopeNameById = new Map(
+    (allEnvelopes ?? []).map((e) => [e.id, e.name]),
+  );
   const phpMeta = currencyByCode.get("PHP");
   const money = (amountMinor: number) =>
     phpMeta
       ? formatMoney({ amountMinor, currency: "PHP" }, phpMeta)
       : String(amountMinor);
+  const formatAnyMoney = (amount: Money) => {
+    const meta = currencyByCode.get(amount.currency);
+    return meta ? formatMoney(amount, meta) : String(amount.amountMinor);
+  };
 
   const ledgerTransactions: LedgerTransaction[] = (transactions ?? []).map(
     (t) => ({
@@ -141,6 +162,61 @@ export default async function SpendPage() {
     heroData = null;
   }
 
+  // SP-3/SP-4: rollover targets the period that just ended, offered once today has moved into a
+  // new one - periods are built contiguously, so that's simply the entry right before the
+  // current one in the same sorted array.
+  let rollover: {
+    periodId: string;
+    periodLabel: string;
+    plan: ReturnType<typeof planRollover>;
+    lines: RolloverLineDisplay[];
+  } | null = null;
+  if (heroData) {
+    const currentIndex = periods.findIndex(
+      (p) => p.start === currentPeriod(periods, today).start,
+    );
+    const previousPeriod = currentIndex > 0 ? periods[currentIndex - 1] : null;
+    if (previousPeriod) {
+      const { data: existingRollover } = await supabase
+        .from("rollovers")
+        .select("id")
+        .eq("period_end", previousPeriod.end)
+        .maybeSingle();
+      if (!existingRollover) {
+        const rolloverEnvelopes: RolloverEnvelope[] = (envelopes ?? []).map(
+          (e) => ({
+            id: e.id,
+            rollsIntoEnvelopeId: e.rolls_into_envelope_id,
+            rollsIntoAccountId: e.rolls_into_account_id,
+            accountBalances: envelopeAccountBreakdown(e.id, ledgerTransactions),
+          }),
+        );
+        const plan = planRollover(previousPeriod, rolloverEnvelopes);
+        if (plan.lines.length > 0) {
+          rollover = {
+            periodId: previousPeriod.end,
+            periodLabel: formatPeriodLabel(previousPeriod),
+            plan,
+            lines: plan.lines.map((line) => {
+              const fromEnvelope =
+                envelopeNameById.get(line.envelopeId) ?? line.envelopeId;
+              const toEnvelope =
+                envelopeNameById.get(line.toEnvelopeId) ?? line.toEnvelopeId;
+              const fromAccount =
+                accountById.get(line.accountId)?.name ?? line.accountId;
+              const toAccount =
+                accountById.get(line.toAccountId)?.name ?? line.toAccountId;
+              return {
+                label: `${fromEnvelope} (${fromAccount}) \u2192 ${toEnvelope} (${toAccount})`,
+                amountFormatted: formatAnyMoney(line.amount),
+              };
+            }),
+          };
+        }
+      }
+    }
+  }
+
   return (
     <div
       style={{
@@ -182,6 +258,16 @@ export default async function SpendPage() {
           )}
         />
       </div>
+      {rollover && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <RolloverSheet
+            periodId={rollover.periodId}
+            periodLabel={rollover.periodLabel}
+            plan={rollover.plan}
+            lines={rollover.lines}
+          />
+        </div>
+      )}
       <EnvelopeTiles envelopes={tiles} />
     </div>
   );
