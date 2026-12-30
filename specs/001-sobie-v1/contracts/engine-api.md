@@ -19,7 +19,7 @@ Conventions: `Money = { amountMinor: number; currency: string }`. Every function
 | `accountBalance` | `(accountId: string, transactions: Transaction[]) => Money` | II |
 | `envelopeBalance` | `(envelopeId: string, transactions: Transaction[], rates) => Money` (summed per account, converted to PHP) | EN-1 |
 | `envelopeAccountBreakdown` | `(envelopeId: string, transactions: Transaction[]) => { accountId: string; amount: Money }[]` | EN-1 |
-| `moneyTabTotals` | `(accounts: Account[], transactions: Transaction[], rates) => { byLiquidity: Record<Liquidity, Money>; byFundGroup: Record<string, Money> }` | EN-5 |
+| `moneyTabTotals` | `(accounts: Account[], envelopes: {id: string; groupId: string}[], transactions: Transaction[], rates) => { byLiquidity: Record<Liquidity, Money>; byFundGroup: Record<string, Money> }` (the `envelopes` list is needed to group `byFundGroup`; the original signature omitted it) | EN-5 |
 
 ## `periods.ts`
 
