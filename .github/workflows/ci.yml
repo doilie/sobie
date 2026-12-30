@@ -22,6 +22,14 @@ jobs:
 
       - run: npx supabase start
 
+      - name: Write .env.local for the dev server (local Supabase stack)
+        run: |
+          STATUS=$(npx supabase status -o json)
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$(node -e 'console.log(JSON.parse(process.argv[1]).API_URL)' "$STATUS")"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(node -e 'console.log(JSON.parse(process.argv[1]).PUBLISHABLE_KEY)' "$STATUS")"
+          } >> .env.local
+
       - run: npx supabase db reset
 
       - run: npm run test
