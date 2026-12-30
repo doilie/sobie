@@ -1,7 +1,53 @@
-* {
-  box-sizing: border-box;
+@import "tailwindcss";
+
+@theme {
+  /* Prototype surface tokens — "Envelope budget app prototype" (cream background, gold actions) */
+  --color-cream: #fff8ec;
+  --color-cream-border: #f0e6d2;
+  --color-ink: #16211d;
+  --color-ink-strong: #1b1b1f;
+  --color-ink-muted: #5b6661;
+  --color-border: #dad6cb;
+  --color-border-soft: #ece7dc;
+
+  --color-gold: #f2b544;
+  --color-gold-ink: #1b1b1f;
+
+  --color-green: #135e4b;
+  --color-green-light: #dcefe6;
+  --color-green-bright: #1d9e75;
+  --color-mint: #9be8c6;
+
+  --color-rust: #b3472b;
+  --color-rust-light: #fbe7e1;
+
+  --color-danger: #a3301f;
+  --color-danger-strong: #9b2c14;
+  --color-warn-bg: #fbebc4;
+  --color-warn-ink: #7a5410;
+
+  /* Categorical palette (budget sections, spend categories) */
+  --color-cat-green: #135e4b;
+  --color-cat-indigo: #3e3c9b;
+  --color-cat-rust: #b3472b;
+  --color-cat-teal: #0e5f75;
+  --color-cat-plum: #6e2f72;
+  --color-cat-ochre: #8a6412;
+  --color-cat-forest: #2f7d5b;
+  --color-cat-berry: #8e3a6b;
+  --color-cat-slate: #4a5560;
+
+  --font-heading: var(--font-fredoka), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 24px;
+  --radius-control: 14px;
+  --radius-chip: 999px;
 }
 
 body {
   margin: 0;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
 }
