@@ -1,5 +1,6 @@
 import {
   add,
+  BASE_CURRENCY,
   convert,
   type CurrencyRate,
   type Money,
@@ -18,8 +19,6 @@ export type Account = { id: string; currency: string; liquidity: Liquidity };
 
 // data-model.md's envelopes table carries more fields; moneyTabTotals only needs the group link.
 export type EnvelopeRef = { id: string; groupId: string };
-
-const BASE_CURRENCY = "PHP";
 
 export function accountBalance(
   accountId: string,
