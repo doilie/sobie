@@ -52,7 +52,7 @@
 - [X] T032 [US1] Funds view (`app/(app)/money/page.tsx`, funds tab) by `data-model.md``envelope_groups.name`/`sort`, showing each envelope's per-account amounts from `envelopes.kind` (EN-1)
 - [X] T033 [US1] `moveBetweenEnvelopes` action in `lib/actions/envelopes.ts`, writing the paired transfer via `data-model.md``transactions.link_id`, keeping each account's total unchanged (EN-2)
 - [X] T034 [US1] Setup guide (`app/(app)/more/setup/page.tsx`) for a new household: banks → accounts → envelopes (`data-model.md``envelopes.starts_on` for a pending envelope) → spendable (card step deferred to US4/T060, once the `cards` table exists)
-- [ ] T035 [US1] Owner-run anonymising extractor script (`scripts/extract-answer-key.ts`) that turns September 2026 into `tests/answer-key/2026-09.json` — done when the owner confirms the fixture holds no names
+- [X] T035 [US1] Owner-run anonymising extractor script (`scripts/extract-answer-key.ts`) that turns September 2026 into `tests/answer-key/2026-09.json` — done when the owner confirms the fixture holds no names
 - [ ] T036 [US1] Answer-key replay test in `tests/answer-key/2026-09.test.ts` for account and envelope balances via `lib/engine/ledger.ts` — done when it passes to the centavo (SC-001)
 
 **Checkpoint**: Money tab is fully functional and independently testable against the answer key.
