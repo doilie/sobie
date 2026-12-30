@@ -22,3 +22,30 @@
 | charge_allocations | `charge_id`, `occurrence_index`, `pay_source`, `source_envelope_id`, `source_account_id`, `budget_item_id` | Allocation of a single occurrence (CC-7) |
 | statement_payments | `card_id`, `cutoff_on`, `paid_at`, `amount` | Marks a statement paid; its ledger rows come out of For CC Payment (CC-9) |
 | settings | `low_daily_threshold`, `streak_target` | Mood and alerts (SP-7) |
+
+## Validation rules
+
+Enforced by Zod at the server-action boundary (`contracts/server-actions.md`) and, where marked, also by a Postgres constraint/trigger as a second layer (research.md §6).
+
+| Entity | Rule | Rule ID |
+| --- | --- | --- |
+| `currencies` | `decimals` is an integer 0–3; cannot delete the base currency or a currency referenced by any `accounts` row | EN-3, EN-4 |
+| `accounts` | `liquidity` ∈ `{liquid, long_term, invested}`; `currency` must reference an existing `currencies.code` | EN-5 |
+| `envelopes` | `kind` ∈ `{spendable, fund, cc_payment, card_budget}`; if `starts_on` is set and in the future, excluded from spendable totals until that date (SP-2); `rolls_into_envelope_id` must not reference itself | SP-2, EN-1 |
+| `transactions` | `amount` ≠ 0; `occurred_at` ≤ now; **DB trigger**: `UPDATE`/`DELETE` refused when `occurred_at < now() - interval '1 month'` | III |
+| `payrolls` | **DB trigger**: once `moved_at` is set, `UPDATE`/`DELETE` on its `budget_items` is refused | PB-4, VI |
+| `budget_items` | `amount` ≥ 0; `target_kind` ∈ `{envelope, card_bill, spendable}`; exactly one of `target_envelope_id`/`account_id` set per `target_kind` | PB-1, PB-6 |
+| `cards` | `cutoff_day` is an integer 1–31 (29–31 clamp to month end at read time, not stored differently — CC-1); `due_offset_days` ≥ 0 | CC-1 |
+| `card_charges` | `installments` ≥ 1 when set; `installments` and `repeat_monthly` are mutually exclusive; `pay_source` ∈ `{envelope, card_budget, outside, unallocated}`; `pay_source = 'card_budget'` requires `budget_item_id` | CC-2, CC-3, CC-4 |
+| `charge_allocations` | `occurrence_index` ≥ 0 and < the parent charge's expanded occurrence count | CC-7 |
+| `statement_payments` | one row per `(card_id, cutoff_on)`; cannot be created while any occurrence on that statement is `unallocated` | CC-8, CC-9 |
+| all tables | `household_id` is immutable after insert (no cross-household re-parenting); every row's `household_id` must equal `current_household()` (RLS, not just a check constraint) | VIII |
+
+## State transitions
+
+- **`transactions`** — `active → archived`. Transitions automatically, by date, the first time `occurred_at` passes one month old; no explicit status column, the trigger computes it from `now()` (constitution III). Archived rows are read-only.
+- **`payrolls`** — `open → moved`. One-way, set by `moveToActual` (PB-3); `moved_at` going from `null` to a timestamp locks every `budget_items` row under it (PB-4). No transition back to `open`.
+- **`envelopes`** — `pending → active`. Implicit: an envelope with `starts_on` in the future is `pending` (excluded from spendable totals, SP-2); it becomes `active` the moment `starts_on` is today or past, with no write needed — this is computed at read time by `lib/engine/periods.ts`'s `isEnvelopePending`, not a stored status.
+- **`card_charges` occurrences** — `unallocated → allocated (one of: envelope / card_budget / outside)`. Set per occurrence by `allocateCharge` (CC-7); an occurrence can be re-allocated to a different source before its statement is paid, but not after (see next transition).
+- **statement (derived, keyed by `card_id` + `cutoff_on`)** — `building_up → billed → paid`. `building_up`→`billed` happens automatically at the cut-off date (CC-6, computed, not stored). `billed → paid` is one-way via `markStatementPaid`, gated on every occurrence being allocated (CC-8); blocked otherwise. `undoStatementPayment` reverses `paid → billed` only within the undo window (constitution IV).
+- **`households`** — `active → deleted (soft) → purged (hard)`. `deleteAccount` sets `deleted_at` (`active → deleted`); signing in again while `deleted_at` is within 30 days clears it (`deleted → active`, AC-5); the scheduled purge job (research.md §9) performs `deleted → purged` (hard delete of all rows) once `deleted_at` is more than 30 days old, and that transition cannot be reversed.
