@@ -5,6 +5,10 @@ import {
   type SpendableEnvelopeTile,
 } from "@/components/spend/EnvelopeTiles";
 import {
+  RecentSpending,
+  type RecentSpendingDay,
+} from "@/components/spend/recent-spending";
+import {
   RolloverSheet,
   type RolloverLineDisplay,
 } from "@/components/spend/rollover-sheet";
@@ -42,6 +46,19 @@ function formatPeriodLabel(period: SpendingPeriod): string {
   return `${fmt.format(new Date(period.start))} – ${fmt.format(new Date(period.end))}`;
 }
 
+function formatDayLabel(dateISO: string, todayISO: string): string {
+  if (dateISO === todayISO) return "Today";
+  const yesterday = new Date(Date.parse(todayISO) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  if (dateISO === yesterday) return "Yesterday";
+  return new Intl.DateTimeFormat("en-PH", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(dateISO));
+}
+
 export default async function SpendPage() {
   const supabase = await createClient();
   const today = new Date().toISOString().slice(0, 10);
@@ -64,7 +81,9 @@ export default async function SpendPage() {
       .eq("kind", "spendable"),
     supabase
       .from("transactions")
-      .select("account_id, envelope_id, amount, currency"),
+      .select(
+        "id, account_id, envelope_id, amount, currency, occurred_at, description, category_id, created_at",
+      ),
     supabase.from("accounts").select("id, name, currency"),
     supabase
       .from("currencies")
@@ -217,6 +236,51 @@ export default async function SpendPage() {
     }
   }
 
+  // Recent spending previews the spendable envelopes' own activity, newest first, capped to a
+  // handful of entries - the full, searchable ledger lives on the History screen.
+  const categoryNameById = new Map(
+    (categories ?? []).map((c) => [c.id, c.name]),
+  );
+  const spendableEnvelopeIds = new Set((envelopes ?? []).map((e) => e.id));
+  const recentRows = (transactions ?? [])
+    .filter((t) => spendableEnvelopeIds.has(t.envelope_id))
+    .sort((a, b) =>
+      a.occurred_at !== b.occurred_at
+        ? a.occurred_at < b.occurred_at
+          ? 1
+          : -1
+        : a.created_at < b.created_at
+          ? 1
+          : -1,
+    )
+    .slice(0, 10);
+
+  const recentDays: RecentSpendingDay[] = [];
+  for (const row of recentRows) {
+    const label = [
+      row.description,
+      row.category_id ? categoryNameById.get(row.category_id) : undefined,
+      accountById.get(row.account_id)?.name,
+    ]
+      .filter(Boolean)
+      .join(" \u00b7 ");
+    const dateLabel = formatDayLabel(row.occurred_at, today);
+    let day = recentDays.find((d) => d.dateLabel === dateLabel);
+    if (!day) {
+      day = { dateLabel, entries: [] };
+      recentDays.push(day);
+    }
+    day.entries.push({
+      id: row.id,
+      label,
+      amountFormatted: formatAnyMoney({
+        amountMinor: row.amount,
+        currency: row.currency,
+      }),
+      negative: row.amount < 0,
+    });
+  }
+
   return (
     <div
       style={{
@@ -269,6 +333,7 @@ export default async function SpendPage() {
         </div>
       )}
       <EnvelopeTiles envelopes={tiles} />
+      <RecentSpending days={recentDays} />
     </div>
   );
 }
