@@ -21,6 +21,8 @@ let envelopeId: string;
 let payrollId: string;
 let sectionId: string;
 let itemId: string;
+let incomePayrollId: string;
+let incomeId: string;
 
 beforeAll(async () => {
   userId = randomUUID();
@@ -67,11 +69,22 @@ beforeAll(async () => {
   sectionId = section.rows[0].id;
 
   const item = await pool.query<{ id: string }>(
-    `insert into budget_items (household_id, section_id, name, amount, target_kind, target_envelope_id)
-     values ($1, $2, 'Electricity', 500000, 'envelope', $3) returning id`,
-    [householdId, sectionId, envelopeId],
+    `insert into budget_items (household_id, section_id, name, amount, target_kind, target_envelope_id, account_id)
+     values ($1, $2, 'Electricity', 500000, 'envelope', $3, $4) returning id`,
+    [householdId, sectionId, envelopeId, accountId],
   );
   itemId = item.rows[0].id;
+
+  const incomePayroll = await pool.query<{ id: string }>(
+    "insert into payrolls (household_id, pay_date) values ($1, current_date - 15) returning id",
+    [householdId],
+  );
+  incomePayrollId = incomePayroll.rows[0].id;
+  const income = await pool.query<{ id: string }>(
+    "insert into payroll_income (household_id, payroll_id, name, amount, account_id) values ($1, $2, 'Salary', 9000000, $3) returning id",
+    [householdId, incomePayrollId, accountId],
+  );
+  incomeId = income.rows[0].id;
 });
 
 afterAll(async () => {
@@ -84,24 +97,33 @@ afterAll(async () => {
 });
 
 describe("budget_items target_kind constraint (PB-1, PB-6)", () => {
-  it("refuses a card_bill item with target_envelope_id set instead of account_id", async () => {
+  it("refuses an envelope item missing account_id", async () => {
     await expect(
       pool.query(
         `insert into budget_items (household_id, section_id, name, amount, target_kind, target_envelope_id)
-         values ($1, $2, 'Card bill', 1000, 'card_bill', $3)`,
+         values ($1, $2, 'Bad item', 1000, 'envelope', $3)`,
         [householdId, sectionId, envelopeId],
       ),
     ).rejects.toThrow();
   });
 
-  it("refuses an envelope item with both target_envelope_id and account_id set", async () => {
+  it("refuses a card_bill item with target_envelope_id also set", async () => {
     await expect(
       pool.query(
         `insert into budget_items (household_id, section_id, name, amount, target_kind, target_envelope_id, account_id)
-         values ($1, $2, 'Bad item', 1000, 'envelope', $3, $4)`,
+         values ($1, $2, 'Card bill', 1000, 'card_bill', $3, $4)`,
         [householdId, sectionId, envelopeId, accountId],
       ),
     ).rejects.toThrow();
+  });
+
+  it("allows an envelope item with both target_envelope_id and account_id set", async () => {
+    const result = await pool.query<{ id: string }>(
+      `insert into budget_items (household_id, section_id, name, amount, target_kind, target_envelope_id, account_id)
+       values ($1, $2, 'Water', 1000, 'envelope', $3, $4) returning id`,
+      [householdId, sectionId, envelopeId, accountId],
+    );
+    expect(result.rows).toHaveLength(1);
   });
 
   it("allows a card_bill item with account_id set and no target_envelope_id", async () => {
@@ -151,6 +173,34 @@ describe("budget items lock once moved to actual (PB-4, constitution VI)", () =>
   it("refuses to delete an item once its payroll is moved to actual", async () => {
     await expect(
       pool.query("delete from budget_items where id = $1", [itemId]),
+    ).rejects.toThrow();
+  });
+});
+
+describe("payroll income locks once moved to actual (PB-4, constitution VI)", () => {
+  it("allows editing an income line while the payroll is still open", async () => {
+    await pool.query(
+      "update payroll_income set amount = 9500000 where id = $1",
+      [incomeId],
+    );
+    const result = await pool.query<{ amount: string }>(
+      "select amount from payroll_income where id = $1",
+      [incomeId],
+    );
+    expect(result.rows[0].amount).toBe("9500000");
+  });
+
+  it("refuses to update or delete an income line once its payroll is moved to actual", async () => {
+    await pool.query("update payrolls set moved_at = now() where id = $1", [
+      incomePayrollId,
+    ]);
+    await expect(
+      pool.query("update payroll_income set amount = 1000000 where id = $1", [
+        incomeId,
+      ]),
+    ).rejects.toThrow();
+    await expect(
+      pool.query("delete from payroll_income where id = $1", [incomeId]),
     ).rejects.toThrow();
   });
 });
