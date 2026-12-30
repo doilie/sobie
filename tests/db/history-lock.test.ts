@@ -28,8 +28,10 @@ beforeAll(async () => {
      values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lock@example.test', '', now(), '{}', '{}')`,
     [userId],
   );
+  // Inserting into auth.users fires T023's first-sign-in trigger, which already creates
+  // this user's households row - look it up rather than inserting it again.
   const household = await pool.query<{ id: string }>(
-    "insert into households (owner_user_id) values ($1) returning id",
+    "select id from households where owner_user_id = $1",
     [userId],
   );
   householdId = household.rows[0].id;

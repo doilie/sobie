@@ -50,19 +50,20 @@ let householdB: string;
 let bankA: string;
 
 beforeAll(async () => {
+  // Inserting into auth.users fires T023's first-sign-in trigger, which already creates each
+  // user's households/profiles row - look those up rather than inserting them again.
   userA = await insertUser("a@example.test");
   userB = await insertUser("b@example.test");
 
-  const households = await pool.query<{ id: string }>(
-    `insert into households (owner_user_id) values ($1), ($2) returning id`,
-    [userA, userB],
-  );
-  [householdA, householdB] = households.rows.map((r) => r.id);
-
-  await pool.query(
-    `insert into profiles (household_id, user_id, display_name) values ($1, $2, 'A'), ($3, $4, 'B')`,
-    [householdA, userA, householdB, userB],
-  );
+  const householdOf = async (userId: string) => {
+    const result = await pool.query<{ id: string }>(
+      "select id from households where owner_user_id = $1",
+      [userId],
+    );
+    return result.rows[0].id;
+  };
+  householdA = await householdOf(userA);
+  householdB = await householdOf(userB);
 
   const bank = await pool.query<{ id: string }>(
     `insert into banks (household_id, name) values ($1, 'BDO') returning id`,
