@@ -2,7 +2,7 @@
 
 **Branch**: `001-sobie-v1` | **Date**: 2026-12-30 | **Spec**: [spec.md](./spec.md)
 
-**Status**: Draft for owner approval. Refine with `/speckit-plan` in Claude Code before `/speckit-tasks`.
+**Status**: Draft for owner approval, Phase 0/1 complete (`research.md`, `data-model.md`, `contracts/`, `quickstart.md` all generated). Regenerate `tasks.md` with `/speckit-tasks` once this plan is approved, since `tasks.md` currently predates these design artifacts.
 
 ## Summary
 
@@ -46,6 +46,8 @@ Build order: engine → database and auth → Money (accounts, envelopes) → Sp
 
 Gate: passes; no violations to justify.
 
+**Post-design re-check** (after Phase 0/1 artifacts below): still passes. `research.md` §6 and `data-model.md`'s Validation rules/State transitions add a second, DB-trigger layer under the engine-level checks for III and VI rather than weakening either; `contracts/server-actions.md`'s confirm/undo shape matches IV exactly; no new violation introduced.
+
 ## Project Structure
 
 ### Documentation (this feature)
@@ -54,10 +56,11 @@ Gate: passes; no violations to justify.
 specs/001-sobie-v1/
 ├── spec.md          # Approved spec
 ├── plan.md          # This file
-├── data-model.md    # Tables, keys and RLS
-├── research.md      # To be written by /speckit-plan (open technical choices)
-├── quickstart.md    # To be written: local setup with Supabase CLI
-└── tasks.md         # Draft task list
+├── research.md      # Phase 0: technical decisions and rationale
+├── data-model.md    # Phase 1: tables, keys, RLS, validation rules, state transitions
+├── contracts/       # Phase 1: engine API, server actions, export endpoints
+├── quickstart.md    # Phase 1: local setup + per-story validation scenarios
+└── tasks.md         # Draft task list (predates Phase 0/1 — regenerate with /speckit-tasks)
 ```
 
 ### Source Code (repository root)
