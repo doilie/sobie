@@ -32,13 +32,15 @@ Money fields in inputs/outputs are minor units (`amountMinor: number`) plus a `c
 | `changePayrollDate` | `{ payrollId, newDate }` | `{ ok }` | payroll already moved (date is then fixed) | PB-5 |
 | `moveToActual` | `{ payrollId, leftoverEnvelopeId }` | `{ ok, transferChecklist: Transfer[] }` (writes envelope fills, sets `movedAt`) | already moved; income − items leftover negative | PB-2, PB-3, PB-4, IV |
 | `tickTransfer` | `{ transferId }` | `{ ok }` | — | PB-3 |
+| `undoMoveToActual` | `{ payrollId }` | `{ ok }` (reverses every envelope fill and clears `movedAt`) | window expired | PB-3, PB-4, IV |
 
 ## Cards (US4)
 
 | Action | Input | Output | Refusals | Rule IDs |
 | --- | --- | --- | --- | --- |
-| `addCardCharge` | `{ cardId, chargedOn, amountMinor, description, categoryId?, paySource, sourceEnvelopeId?, installments?, repeatMonthly? }` | `{ ok, chargeId }` | `paySource: 'card_budget'` against a moved (in-the-bank) budget with insufficient remaining | CC-1..5 |
+| `addCardCharge` | `{ cardId, chargedOn, amountMinor, description, categoryId?, paySource, sourceEnvelopeId?, budgetItemId?, installments?, repeatMonthly? }` (`budgetItemId` required when `paySource === 'card_budget'`) | `{ ok, chargeId }` | `paySource: 'card_budget'` against a moved (in-the-bank) budget with insufficient remaining | CC-1..5 |
 | `allocateCharge` | `{ chargeId, occurrenceIndex, paySource, sourceEnvelopeId? or budgetItemId? }` | `{ ok }` | insufficient balance at source | CC-7 |
+| `undoAllocateCharge` | `{ chargeId, occurrenceIndex }` | `{ ok }` | window expired | CC-7, IV |
 | `markStatementPaid` | `{ cardId, cutoffOn }` | `{ ok, transactionIds }` | any occurrence unallocated or awaiting payroll | CC-8, CC-9, IV |
 | `undoStatementPayment` | `{ cardId, cutoffOn }` | `{ ok }` | window expired | IV |
 
@@ -54,4 +56,4 @@ Money fields in inputs/outputs are minor units (`amountMinor: number`) plus a `c
 ## Shared conventions
 
 - Every money-moving action in this file is itself the "confirm" step referenced by constitution IV; screens that show a confirm step (rollover, move to actual, mark as paid, delete account) call a `preview*`/dry-run read first and only call the mutating action after the user confirms.
-- Undo is implemented as a second, time-boxed server action (`undoTransaction`, `undoStatementPayment`) rather than a client-side-only toast, so undo still works if the user navigates away and back within the toast's window.
+- Undo is implemented as a second, time-boxed server action (`undoTransaction`, `undoStatementPayment`, `undoAllocateCharge`, `undoMoveToActual`) rather than a client-side-only toast, so undo still works if the user navigates away and back within the toast's window. A dedicated undo action is used wherever the original action has a side effect beyond a plain ledger write (clearing `payrolls.moved_at`, reverting a `charge_allocations` row to unallocated) that `undoTransaction` alone can't reverse.
