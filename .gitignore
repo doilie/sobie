@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.env*
+!.env.example
+*.xlsx
+*.xls
+*.csv
+!tests/**/*.csv
+supabase/.temp/
+coverage/
+playwright-report/
+test-results/
