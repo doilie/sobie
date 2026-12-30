@@ -3,7 +3,8 @@
 // billed yet, are pure functions of today's date and the card's cut-off day, so a statement's
 // displayed charges never drift from card_charges (constitution II).
 
-import type { Money } from "./money";
+import { subtract, type Money } from "./money";
+import type { BudgetItem } from "./payroll";
 
 export type Card = { id: string; cutoffDay: number; dueOffsetDays: number };
 
@@ -142,4 +143,22 @@ export function expandChargeOccurrences(
       amount: charge.amount,
     },
   ];
+}
+
+// PB-6, CC-5: a card_bill budget item's remaining room for its coverage window. Once the
+// payroll funding it is moved to actual (in the bank), it cannot be overspent - the charge
+// must use an envelope instead; before that, going over just shows a warning.
+export function cardBudgetRemaining(
+  budgetItem: BudgetItem,
+  occurrences: ChargeOccurrence[],
+  payrollMoved: boolean,
+): { remaining: Money; overBudgetAllowed: boolean } {
+  const spent = occurrences.reduce(
+    (sum, o) => ({ amountMinor: sum.amountMinor + o.amount.amountMinor, currency: sum.currency }),
+    { amountMinor: 0, currency: budgetItem.amount.currency },
+  );
+  return {
+    remaining: subtract(budgetItem.amount, spent),
+    overBudgetAllowed: !payrollMoved,
+  };
 }
