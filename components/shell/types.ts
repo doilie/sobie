@@ -1,0 +1,29 @@
+export type TabKey = "spend" | "cards" | "budget" | "money" | "more";
+
+export type Tab = { key: TabKey; label: string; d: string };
+
+// Icon paths copied from the prototype's `icons` map (project/Main.dc.html) so the shell
+// matches it exactly, not an approximation.
+export const TABS: Tab[] = [
+  {
+    key: "spend",
+    label: "Spend",
+    d: "M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7zm0 0l12-4v4M16 13.5h2",
+  },
+  { key: "cards", label: "Cards", d: "M3 6h18v12H3zM3 10h18M7 15h4" },
+  {
+    key: "budget",
+    label: "Budget",
+    d: "M21 12A9 9 0 1 1 12 3v9zM15 3.5A9 9 0 0 1 20.5 9H15z",
+  },
+  {
+    key: "money",
+    label: "Money",
+    d: "M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18",
+  },
+  {
+    key: "more",
+    label: "More",
+    d: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  },
+];
