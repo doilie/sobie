@@ -5,6 +5,7 @@ import {
   type BudgetSectionRow,
   type IncomeLineRow,
   type PayrollOption,
+  type TransferRow,
 } from "@/components/budget/BudgetBoard";
 import { leftover, type BudgetItem } from "@/lib/engine/payroll";
 import { createClient } from "@/lib/supabase/server";
@@ -19,7 +20,7 @@ export default async function BudgetPage({
 
   const { data: payrolls } = await supabase
     .from("payrolls")
-    .select("id, pay_date, moved_at")
+    .select("id, pay_date, moved_at, leftover_envelope_id")
     .order("pay_date", { ascending: false });
 
   if (!payrolls || payrolls.length === 0) {
@@ -58,6 +59,7 @@ export default async function BudgetPage({
     { data: accounts },
     { data: envelopes },
     { data: currencies },
+    { data: transfers },
   ] = await Promise.all([
     supabase
       .from("budget_sections")
@@ -72,6 +74,10 @@ export default async function BudgetPage({
     supabase.from("accounts").select("id, name, currency"),
     supabase.from("envelopes").select("id, name, kind"),
     supabase.from("currencies").select("code, symbol, decimals"),
+    supabase
+      .from("transfers")
+      .select("id, from_account_id, to_account_id, amount, done_at")
+      .eq("payroll_id", selectedPayroll.id),
   ]);
 
   const sectionIds = (sections ?? []).map((s) => s.id);
@@ -128,6 +134,15 @@ export default async function BudgetPage({
     amountMinor: i.amount,
     accountId: i.account_id,
   }));
+  const accountNameById = new Map((accounts ?? []).map((a) => [a.id, a.name]));
+  const transferRows: TransferRow[] = (transfers ?? []).map((t) => ({
+    id: t.id,
+    fromAccountName:
+      accountNameById.get(t.from_account_id) ?? t.from_account_id,
+    toAccountName: accountNameById.get(t.to_account_id) ?? t.to_account_id,
+    amountMinor: t.amount,
+    done: t.done_at !== null,
+  }));
 
   return (
     <div
@@ -151,6 +166,8 @@ export default async function BudgetPage({
         payrolls={payrollOptions}
         selectedPayrollId={selectedPayroll.id}
         moved={selectedPayroll.moved_at !== null}
+        movedAt={selectedPayroll.moved_at}
+        defaultLeftoverEnvelopeId={selectedPayroll.leftover_envelope_id}
         sections={sectionRows}
         income={incomeRows}
         leftoverMinor={leftoverAmount.amountMinor}
@@ -165,6 +182,7 @@ export default async function BudgetPage({
           name: e.name,
           kind: e.kind,
         }))}
+        transfers={transferRows}
       />
     </div>
   );
