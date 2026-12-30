@@ -10,5 +10,7 @@ export async function GET(request: Request) {
     await supabase.auth.exchangeCodeForSession(code);
   }
 
-  return NextResponse.redirect(`${origin}/`);
+  // Lands on Money for now since Spend (US2, the prototype's default "home" tab) isn't built
+  // yet; change this to `/spend` once it exists.
+  return NextResponse.redirect(`${origin}/money`);
 }
