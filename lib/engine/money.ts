@@ -1,5 +1,7 @@
 // Money as whole minor units (constitution I). No floating-point arithmetic on amounts.
 
+export const BASE_CURRENCY = "PHP";
+
 export type Money = { amountMinor: number; currency: string };
 
 export type CurrencyRate = {
