@@ -1,0 +1,714 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type MutableRefObject } from "react";
+import {
+  cardStyle,
+  inputStyle,
+  labelStyle,
+  primaryButtonStyle,
+  secondaryButtonStyle,
+} from "@/components/money/styles";
+import { useShell } from "@/components/shell/ShellContext";
+import { SECTION_COLORS } from "@/lib/budget-colors";
+import {
+  changePayrollDate,
+  deleteBudgetItem,
+  deleteIncomeLine,
+  reorderSections,
+  upsertBudgetItem,
+  upsertBudgetSection,
+  upsertIncomeLine,
+  type UpsertBudgetItemInput,
+  type UpsertBudgetSectionInput,
+  type UpsertIncomeLineInput,
+} from "@/lib/actions/budget";
+import { formatMoney, type CurrencyMeta } from "@/lib/engine/money";
+
+export type PayrollOption = { id: string; payDate: string; moved: boolean };
+export type BudgetItemRow = {
+  id: string;
+  name: string;
+  amountMinor: number;
+  targetKind: "envelope" | "card_bill" | "spendable";
+  targetEnvelopeId: string | null;
+  accountId: string;
+};
+export type BudgetSectionRow = {
+  id: string;
+  name: string;
+  color: string;
+  items: BudgetItemRow[];
+};
+export type IncomeLineRow = {
+  id: string;
+  name: string;
+  amountMinor: number;
+  accountId: string;
+};
+type Account = { id: string; name: string };
+type Envelope = { id: string; name: string; kind: string };
+
+const COLOR_SWATCH: Record<string, string> = {
+  Green: "#3F8D5B",
+  Indigo: "#5B5FC7",
+  Rust: "#B5543A",
+  Teal: "#2E8B8B",
+  Plum: "#8A4F8E",
+  Gold: "#C79B2E",
+  Forest: "#355E3B",
+  Berry: "#9B2C5C",
+};
+
+function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+export function BudgetBoard({
+  payrolls,
+  selectedPayrollId,
+  moved,
+  sections,
+  income,
+  leftoverMinor,
+  currency,
+  accounts,
+  envelopes,
+}: {
+  payrolls: PayrollOption[];
+  selectedPayrollId: string;
+  moved: boolean;
+  sections: BudgetSectionRow[];
+  income: IncomeLineRow[];
+  leftoverMinor: number;
+  currency: CurrencyMeta;
+  accounts: Account[];
+  envelopes: Envelope[];
+}) {
+  const { showToast, openSheet, closeSheet } = useShell();
+  const router = useRouter();
+
+  const money = (amountMinor: number) =>
+    formatMoney({ amountMinor, currency: currency.code }, currency);
+
+  function openChangeDate(error?: string) {
+    const ref: MutableRefObject<{ newDate: string }> = {
+      current: {
+        newDate:
+          payrolls.find((p) => p.id === selectedPayrollId)?.payDate ?? "",
+      },
+    };
+    openSheet({
+      title: "Change payday",
+      error,
+      saveLabel: "Save",
+      onSave: async () => {
+        const result = await changePayrollDate({
+          payrollId: selectedPayrollId,
+          newDate: ref.current.newDate,
+        });
+        if (!result.ok) {
+          openChangeDate(result.reason);
+          return;
+        }
+        closeSheet();
+        showToast("Payday changed.");
+        router.refresh();
+      },
+      children: (
+        <label style={labelStyle}>
+          Payday
+          <input
+            style={inputStyle}
+            type="date"
+            defaultValue={ref.current.newDate}
+            onChange={(e) => {
+              ref.current.newDate = e.target.value;
+            }}
+          />
+        </label>
+      ),
+    });
+  }
+
+  function openIncomeForm(initial: IncomeLineRow | null, error?: string) {
+    const ref: MutableRefObject<UpsertIncomeLineInput> = {
+      current: {
+        incomeId: initial?.id,
+        payrollId: selectedPayrollId,
+        name: initial?.name ?? "",
+        amountMinor: initial?.amountMinor ?? 0,
+        accountId: initial?.accountId ?? accounts[0]?.id ?? "",
+      },
+    };
+
+    async function save() {
+      const result = await upsertIncomeLine(ref.current);
+      if (!result.ok) {
+        openIncomeForm(initial, result.reason);
+        return;
+      }
+      closeSheet();
+      showToast("Income saved.");
+      router.refresh();
+    }
+
+    async function remove() {
+      if (!initial) return;
+      const result = await deleteIncomeLine({
+        incomeId: initial.id,
+        payrollId: selectedPayrollId,
+      });
+      if (!result.ok) {
+        openIncomeForm(initial, result.reason);
+        return;
+      }
+      closeSheet();
+      showToast("Income removed.");
+      router.refresh();
+    }
+
+    openSheet({
+      title: initial ? "Edit income" : "Add income",
+      error,
+      saveLabel: "Save",
+      onSave: () => void save(),
+      onDelete: initial ? () => void remove() : undefined,
+      deleteLabel: "Delete income",
+      children: (
+        <IncomeFields initial={ref.current} accounts={accounts} formRef={ref} />
+      ),
+    });
+  }
+
+  function openSectionForm(initial: BudgetSectionRow | null, error?: string) {
+    const ref: MutableRefObject<UpsertBudgetSectionInput> = {
+      current: {
+        sectionId: initial?.id,
+        payrollId: selectedPayrollId,
+        name: initial?.name ?? "",
+        color:
+          (initial?.color as UpsertBudgetSectionInput["color"]) ??
+          SECTION_COLORS[0],
+      },
+    };
+
+    async function save() {
+      const result = await upsertBudgetSection(ref.current);
+      if (!result.ok) {
+        openSectionForm(initial, result.reason);
+        return;
+      }
+      closeSheet();
+      showToast("Section saved.");
+      router.refresh();
+    }
+
+    openSheet({
+      title: initial ? "Edit section" : "Add section",
+      error,
+      saveLabel: "Save",
+      onSave: () => void save(),
+      children: <SectionFields initial={ref.current} formRef={ref} />,
+    });
+  }
+
+  function openItemForm(
+    sectionId: string,
+    initial: BudgetItemRow | null,
+    error?: string,
+  ) {
+    const ref: MutableRefObject<UpsertBudgetItemInput> = {
+      current: {
+        itemId: initial?.id,
+        payrollId: selectedPayrollId,
+        sectionId,
+        name: initial?.name ?? "",
+        amountMinor: initial?.amountMinor ?? 0,
+        targetKind: initial?.targetKind ?? "envelope",
+        targetEnvelopeId:
+          initial?.targetKind === "card_bill"
+            ? undefined
+            : (initial?.targetEnvelopeId ?? envelopes[0]?.id),
+        accountId: initial?.accountId ?? accounts[0]?.id ?? "",
+      },
+    };
+
+    async function save() {
+      const result = await upsertBudgetItem(ref.current);
+      if (!result.ok) {
+        openItemForm(sectionId, initial, result.reason);
+        return;
+      }
+      closeSheet();
+      showToast("Item saved.");
+      router.refresh();
+    }
+
+    async function remove() {
+      if (!initial) return;
+      const result = await deleteBudgetItem({
+        itemId: initial.id,
+        payrollId: selectedPayrollId,
+      });
+      if (!result.ok) {
+        openItemForm(sectionId, initial, result.reason);
+        return;
+      }
+      closeSheet();
+      showToast("Item removed.");
+      router.refresh();
+    }
+
+    openSheet({
+      title: initial ? "Edit item" : "Add item",
+      error,
+      saveLabel: "Save",
+      onSave: () => void save(),
+      onDelete: initial ? () => void remove() : undefined,
+      deleteLabel: "Delete item",
+      children: (
+        <ItemFields
+          initial={ref.current}
+          accounts={accounts}
+          envelopes={envelopes}
+          formRef={ref}
+        />
+      ),
+    });
+  }
+
+  async function move(sectionId: string, direction: -1 | 1) {
+    const order = sections.map((s) => s.id);
+    const index = order.indexOf(sectionId);
+    const swapWith = index + direction;
+    if (swapWith < 0 || swapWith >= order.length) return;
+    [order[index], order[swapWith]] = [order[swapWith], order[index]];
+    const result = await reorderSections({
+      payrollId: selectedPayrollId,
+      sectionIdsInOrder: order,
+    });
+    if (!result.ok) {
+      showToast(result.reason);
+      return;
+    }
+    router.refresh();
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "8px",
+          overflowX: "auto",
+          paddingBottom: "4px",
+        }}
+      >
+        {payrolls.map((p) => (
+          <Link
+            key={p.id}
+            href={`/budget?payroll=${p.id}`}
+            style={{
+              ...(p.id === selectedPayrollId
+                ? primaryButtonStyle
+                : secondaryButtonStyle),
+              textDecoration: "none",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {formatDate(p.payDate)}
+            {p.moved ? " · Moved" : ""}
+          </Link>
+        ))}
+      </div>
+
+      {moved && (
+        <div style={{ ...cardStyle, padding: "12px 16px", color: "#5B6661" }}>
+          This payroll is locked - it has already been moved to actual.
+        </div>
+      )}
+
+      <div
+        style={{
+          ...cardStyle,
+          padding: "18px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <div>
+          <div style={{ fontSize: "13px", color: "#5B6661" }}>Leftover</div>
+          <div style={{ fontSize: "22px", fontWeight: 700 }}>
+            {money(leftoverMinor)}
+          </div>
+        </div>
+        {!moved && (
+          <button
+            type="button"
+            style={secondaryButtonStyle}
+            onClick={() => openChangeDate()}
+          >
+            Change payday
+          </button>
+        )}
+      </div>
+
+      <section
+        style={{
+          ...cardStyle,
+          padding: "18px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "12px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: "16px" }}>Income</h2>
+          {!moved && (
+            <button
+              type="button"
+              style={secondaryButtonStyle}
+              onClick={() => openIncomeForm(null)}
+            >
+              Add income
+            </button>
+          )}
+        </div>
+        {income.length === 0 && (
+          <p style={{ color: "#5B6661", margin: 0 }}>No income lines yet.</p>
+        )}
+        {income.map((line) => (
+          <button
+            key={line.id}
+            type="button"
+            disabled={moved}
+            onClick={() => openIncomeForm(line)}
+            style={{
+              textAlign: "left",
+              display: "flex",
+              justifyContent: "space-between",
+              padding: "10px 12px",
+              borderRadius: "14px",
+              border: "1px solid #ECE7DC",
+              background: "#FFFFFF",
+              cursor: moved ? "default" : "pointer",
+            }}
+          >
+            <span>{line.name}</span>
+            <span style={{ fontWeight: 700 }}>{money(line.amountMinor)}</span>
+          </button>
+        ))}
+      </section>
+
+      {sections.map((section, index) => (
+        <section
+          key={section.id}
+          style={{
+            ...cardStyle,
+            padding: "18px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span
+                style={{
+                  width: "10px",
+                  height: "10px",
+                  borderRadius: "50%",
+                  background: COLOR_SWATCH[section.color] ?? "#999",
+                }}
+              />
+              <h2 style={{ margin: 0, fontSize: "16px" }}>{section.name}</h2>
+            </div>
+            <div style={{ display: "flex", gap: "6px" }}>
+              {!moved && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Move section up"
+                    style={secondaryButtonStyle}
+                    disabled={index === 0}
+                    onClick={() => void move(section.id, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move section down"
+                    style={secondaryButtonStyle}
+                    disabled={index === sections.length - 1}
+                    onClick={() => void move(section.id, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    style={secondaryButtonStyle}
+                    onClick={() => openSectionForm(section)}
+                  >
+                    Edit
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+          {section.items.length === 0 && (
+            <p style={{ color: "#5B6661", margin: 0 }}>No items yet.</p>
+          )}
+          {section.items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={moved}
+              onClick={() => openItemForm(section.id, item)}
+              style={{
+                textAlign: "left",
+                display: "flex",
+                justifyContent: "space-between",
+                padding: "10px 12px",
+                borderRadius: "14px",
+                border: "1px solid #ECE7DC",
+                background: "#FFFFFF",
+                cursor: moved ? "default" : "pointer",
+              }}
+            >
+              <span>{item.name}</span>
+              <span style={{ fontWeight: 700 }}>{money(item.amountMinor)}</span>
+            </button>
+          ))}
+          {!moved && (
+            <button
+              type="button"
+              style={secondaryButtonStyle}
+              onClick={() => openItemForm(section.id, null)}
+            >
+              Add item
+            </button>
+          )}
+        </section>
+      ))}
+
+      {!moved && (
+        <button
+          type="button"
+          style={primaryButtonStyle}
+          onClick={() => openSectionForm(null)}
+        >
+          Add section
+        </button>
+      )}
+    </div>
+  );
+}
+
+function IncomeFields({
+  initial,
+  accounts,
+  formRef,
+}: {
+  initial: UpsertIncomeLineInput;
+  accounts: Account[];
+  formRef: MutableRefObject<UpsertIncomeLineInput>;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <label style={labelStyle}>
+        Name
+        <input
+          style={inputStyle}
+          defaultValue={initial.name}
+          onChange={(e) => {
+            formRef.current.name = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Amount
+        <input
+          style={inputStyle}
+          type="number"
+          step="0.01"
+          defaultValue={initial.amountMinor / 100}
+          onChange={(e) => {
+            formRef.current.amountMinor = Math.round(
+              Number(e.target.value) * 100,
+            );
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Account
+        <select
+          style={inputStyle}
+          defaultValue={initial.accountId}
+          onChange={(e) => {
+            formRef.current.accountId = e.target.value;
+          }}
+        >
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function SectionFields({
+  initial,
+  formRef,
+}: {
+  initial: UpsertBudgetSectionInput;
+  formRef: MutableRefObject<UpsertBudgetSectionInput>;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <label style={labelStyle}>
+        Name
+        <input
+          style={inputStyle}
+          defaultValue={initial.name}
+          onChange={(e) => {
+            formRef.current.name = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Color
+        <select
+          style={inputStyle}
+          defaultValue={initial.color}
+          onChange={(e) => {
+            formRef.current.color = e.target
+              .value as UpsertBudgetSectionInput["color"];
+          }}
+        >
+          {SECTION_COLORS.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function ItemFields({
+  initial,
+  accounts,
+  envelopes,
+  formRef,
+}: {
+  initial: UpsertBudgetItemInput;
+  accounts: Account[];
+  envelopes: Envelope[];
+  formRef: MutableRefObject<UpsertBudgetItemInput>;
+}) {
+  const [targetKind, setTargetKind] = useState(initial.targetKind);
+  const showEnvelope = targetKind !== "card_bill";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <label style={labelStyle}>
+        Name
+        <input
+          style={inputStyle}
+          defaultValue={initial.name}
+          onChange={(e) => {
+            formRef.current.name = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Amount
+        <input
+          style={inputStyle}
+          type="number"
+          step="0.01"
+          defaultValue={initial.amountMinor / 100}
+          onChange={(e) => {
+            formRef.current.amountMinor = Math.round(
+              Number(e.target.value) * 100,
+            );
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Type
+        <select
+          style={inputStyle}
+          defaultValue={initial.targetKind}
+          onChange={(e) => {
+            const nextKind = e.target.value as UpsertBudgetItemInput["targetKind"];
+            formRef.current.targetKind = nextKind;
+            formRef.current.targetEnvelopeId =
+              nextKind === "card_bill" ? undefined : (envelopes[0]?.id ?? undefined);
+            setTargetKind(nextKind);
+          }}
+        >
+          <option value="envelope">Envelope</option>
+          <option value="spendable">Spendable</option>
+          <option value="card_bill">Card bill</option>
+        </select>
+      </label>
+      {showEnvelope && (
+        <label style={labelStyle}>
+          Envelope
+          <select
+            style={inputStyle}
+            defaultValue={initial.targetEnvelopeId}
+            onChange={(e) => {
+              formRef.current.targetEnvelopeId = e.target.value;
+            }}
+          >
+            {envelopes.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label style={labelStyle}>
+        Account
+        <select
+          style={inputStyle}
+          defaultValue={initial.accountId}
+          onChange={(e) => {
+            formRef.current.accountId = e.target.value;
+          }}
+        >
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
