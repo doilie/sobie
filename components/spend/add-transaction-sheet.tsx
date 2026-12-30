@@ -1,0 +1,283 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, type MutableRefObject } from "react";
+import {
+  inputStyle,
+  labelStyle,
+  primaryButtonStyle,
+  secondaryButtonStyle,
+} from "@/components/money/styles";
+import { useShell } from "@/components/shell/ShellContext";
+import {
+  addMoney,
+  logSpend,
+  undoTransaction,
+} from "@/lib/actions/transactions";
+
+export type SpendableEnvelopeOption = { id: string; name: string };
+export type AccountOption = { id: string; name: string; currency: string };
+export type CategoryOption = { id: string; name: string };
+
+type Mode = "spend" | "add_money";
+
+type FormState = {
+  mode: Mode;
+  envelopeId: string;
+  accountId: string;
+  amountText: string;
+  occurredAt: string;
+  categoryId: string;
+  description: string;
+};
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function Fields({
+  initial,
+  formRef,
+  envelopes,
+  accounts,
+  categories,
+  onModeChange,
+}: {
+  initial: FormState;
+  formRef: MutableRefObject<FormState>;
+  envelopes: SpendableEnvelopeOption[];
+  accounts: AccountOption[];
+  categories: CategoryOption[];
+  onModeChange: (mode: Mode) => void;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <div
+        role="tablist"
+        aria-label="Transaction type"
+        style={{ display: "flex", gap: "8px" }}
+      >
+        {(["spend", "add_money"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            role="tab"
+            aria-selected={initial.mode === mode}
+            onClick={() => onModeChange(mode)}
+            style={
+              initial.mode === mode ? primaryButtonStyle : secondaryButtonStyle
+            }
+          >
+            {mode === "spend" ? "Spend" : "Add money"}
+          </button>
+        ))}
+      </div>
+      <label style={labelStyle}>
+        Envelope
+        <select
+          style={inputStyle}
+          defaultValue={initial.envelopeId}
+          onChange={(e) => {
+            formRef.current.envelopeId = e.target.value;
+          }}
+        >
+          {envelopes.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label style={labelStyle}>
+        Account
+        <select
+          style={inputStyle}
+          defaultValue={initial.accountId}
+          onChange={(e) => {
+            formRef.current.accountId = e.target.value;
+          }}
+        >
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label style={labelStyle}>
+        Amount
+        <input
+          style={inputStyle}
+          type="number"
+          step="0.01"
+          min="0"
+          inputMode="decimal"
+          defaultValue={initial.amountText}
+          onChange={(e) => {
+            formRef.current.amountText = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Date
+        <input
+          style={inputStyle}
+          type="date"
+          max={today()}
+          defaultValue={initial.occurredAt}
+          onChange={(e) => {
+            formRef.current.occurredAt = e.target.value;
+          }}
+        />
+      </label>
+      {initial.mode === "spend" && (
+        <label style={labelStyle}>
+          Category
+          <select
+            style={inputStyle}
+            defaultValue={initial.categoryId}
+            onChange={(e) => {
+              formRef.current.categoryId = e.target.value;
+            }}
+          >
+            <option value="">No category</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label style={labelStyle}>
+        Description (optional)
+        <input
+          style={inputStyle}
+          type="text"
+          maxLength={200}
+          defaultValue={initial.description}
+          onChange={(e) => {
+            formRef.current.description = e.target.value;
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
+export function AddTransactionSheet({
+  envelopes,
+  accounts,
+  categories,
+  currencyDecimals,
+}: {
+  envelopes: SpendableEnvelopeOption[];
+  accounts: AccountOption[];
+  categories: CategoryOption[];
+  currencyDecimals: Record<string, number>;
+}) {
+  const { showToast, openSheet, closeSheet } = useShell();
+  const router = useRouter();
+  const formRef = useRef<FormState>({
+    mode: "spend",
+    envelopeId: envelopes[0]?.id ?? "",
+    accountId: accounts[0]?.id ?? "",
+    amountText: "",
+    occurredAt: today(),
+    categoryId: "",
+    description: "",
+  });
+
+  function openForm(mode: Mode, error?: string) {
+    formRef.current = { ...formRef.current, mode };
+    openSheet({
+      title: mode === "spend" ? "Log spending" : "Add money",
+      error,
+      saveLabel: "Save",
+      onSave: () => void handleSave(),
+      children: (
+        <Fields
+          initial={formRef.current}
+          formRef={formRef}
+          envelopes={envelopes}
+          accounts={accounts}
+          categories={categories}
+          onModeChange={(next) => openForm(next)}
+        />
+      ),
+    });
+  }
+
+  async function handleSave() {
+    const {
+      mode,
+      envelopeId,
+      accountId,
+      amountText,
+      occurredAt,
+      categoryId,
+      description,
+    } = formRef.current;
+    const amountMajor = Number(amountText);
+    if (
+      !envelopeId ||
+      !accountId ||
+      !Number.isFinite(amountMajor) ||
+      amountMajor <= 0
+    ) {
+      openForm(mode, "Enter an envelope, account and a positive amount.");
+      return;
+    }
+    const account = accounts.find((a) => a.id === accountId);
+    const decimals = account ? (currencyDecimals[account.currency] ?? 2) : 2;
+    const amountMinor = Math.round(amountMajor * 10 ** decimals);
+
+    const result =
+      mode === "spend"
+        ? await logSpend({
+            envelopeId,
+            accountId,
+            amountMinor,
+            occurredAt,
+            categoryId: categoryId || undefined,
+            description: description || undefined,
+          })
+        : await addMoney({
+            envelopeId,
+            accountId,
+            amountMinor,
+            occurredAt,
+            description: description || undefined,
+          });
+
+    if (!result.ok) {
+      openForm(mode, result.reason);
+      return;
+    }
+    closeSheet();
+    router.refresh();
+    const transactionId = result.transactionId;
+    showToast(mode === "spend" ? "Spending logged." : "Money added.", {
+      onUndo: () => void handleUndo(transactionId),
+    });
+  }
+
+  async function handleUndo(transactionId: string) {
+    const result = await undoTransaction({ transactionId });
+    showToast(result.ok ? "Undone." : result.reason, { durationMs: 2500 });
+    router.refresh();
+  }
+
+  const disabled = envelopes.length === 0 || accounts.length === 0;
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => openForm("spend")}
+      style={{ ...primaryButtonStyle, opacity: disabled ? 0.5 : 1 }}
+    >
+      Add transaction
+    </button>
+  );
+}

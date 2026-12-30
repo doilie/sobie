@@ -1,4 +1,5 @@
 import { AddPaydayButton } from "@/components/spend/AddPaydayButton";
+import { AddTransactionSheet } from "@/components/spend/add-transaction-sheet";
 import {
   EnvelopeTiles,
   type SpendableEnvelopeTile,
@@ -44,6 +45,7 @@ export default async function SpendPage() {
     { data: currencies },
     { data: payrolls },
     { data: settings },
+    { data: categories },
   ] = await Promise.all([
     supabase
       .from("envelopes")
@@ -58,6 +60,7 @@ export default async function SpendPage() {
       .select("code, symbol, rate_to_base_micro, decimals"),
     supabase.from("payrolls").select("pay_date").order("pay_date"),
     supabase.from("settings").select("low_daily_threshold").maybeSingle(),
+    supabase.from("categories").select("id, name").order("name"),
   ]);
 
   const rates = (currencies ?? []).map((c) => ({
@@ -165,6 +168,20 @@ export default async function SpendPage() {
           <AddPaydayButton />
         </div>
       )}
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <AddTransactionSheet
+          envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
+          accounts={(accounts ?? []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            currency: a.currency,
+          }))}
+          categories={categories ?? []}
+          currencyDecimals={Object.fromEntries(
+            (currencies ?? []).map((c) => [c.code, c.decimals]),
+          )}
+        />
+      </div>
       <EnvelopeTiles envelopes={tiles} />
     </div>
   );
