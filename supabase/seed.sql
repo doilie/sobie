@@ -1,0 +1,2 @@
+-- Anonymised demo data matching the prototype goes here once migrations exist (plan.md).
+-- Empty for now: T005 only needs `supabase db reset` to succeed against zero migrations.

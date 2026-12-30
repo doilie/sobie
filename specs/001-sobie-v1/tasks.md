@@ -16,7 +16,7 @@
 - [X] T002 [P] Add Tailwind with the prototype's theme tokens (colours, Fredoka + Inter, radii) in `app/globals.css`'s `@theme` block (Tailwind v4 is CSS-first; no `tailwind.config.ts`) — done when a sample page matches the prototype's Spend header
 - [X] T003 [P] Add Vitest and Playwright with npm scripts (`vitest.config.mts`, `playwright.config.ts`) — done when an empty test suite runs in both
 - [X] T004 [P] Add GitHub Actions CI (`.github/workflows/ci.yml`): lint, type-check, Vitest, Playwright — done when CI runs on a pull request
-- [ ] T005 [P] Add the Supabase CLI config (`supabase/config.toml`) and a local stack — done when `supabase start` and `supabase db reset` work (documented in `quickstart.md`)
+- [X] T005 [P] Add the Supabase CLI config (`supabase/config.jsonc`; the installed CLI's current default format, not `config.toml`) and a local stack — done when `npx supabase start` and `npx supabase db reset` work (documented in `quickstart.md`)
 
 ## Phase 2: Foundational (blocks all user stories)
 
