@@ -3,7 +3,14 @@
 import { z } from "zod";
 import { currentHouseholdId } from "@/lib/db/household";
 import { SECTION_COLORS } from "@/lib/budget-colors";
-import { isPayrollLocked } from "@/lib/engine/payroll";
+import { BASE_CURRENCY } from "@/lib/engine/money";
+import {
+  isPayrollLocked,
+  planMoveToActual,
+  type BudgetItem,
+  type IncomeLine,
+} from "@/lib/engine/payroll";
+import { isWithinUndoWindow } from "@/lib/engine/undo";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -321,5 +328,216 @@ export async function changePayrollDate(
     .update({ pay_date: parsed.data.newDate })
     .eq("id", parsed.data.payrollId);
   if (error) return { ok: false, reason: error.message };
+  return { ok: true };
+}
+
+type TransferRow = {
+  id: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amountMinor: number;
+  doneAt: string | null;
+};
+
+async function loadPayrollBudget(
+  supabase: SupabaseClient,
+  payrollId: string,
+): Promise<{ income: IncomeLine[]; items: BudgetItem[] }> {
+  const [{ data: income }, { data: sections }] = await Promise.all([
+    supabase
+      .from("payroll_income")
+      .select("amount, account_id")
+      .eq("payroll_id", payrollId),
+    supabase.from("budget_sections").select("id").eq("payroll_id", payrollId),
+  ]);
+
+  const sectionIds = (sections ?? []).map((s) => s.id);
+  const { data: items } =
+    sectionIds.length > 0
+      ? await supabase
+          .from("budget_items")
+          .select("id, amount, target_kind, target_envelope_id, account_id")
+          .in("section_id", sectionIds)
+      : { data: [] };
+
+  return {
+    income: (income ?? []).map((i) => ({
+      name: "",
+      amount: { amountMinor: i.amount, currency: BASE_CURRENCY },
+      accountId: i.account_id,
+    })),
+    items: (items ?? []).map((i) => ({
+      id: i.id,
+      amount: { amountMinor: i.amount, currency: BASE_CURRENCY },
+      targetKind: i.target_kind,
+      targetEnvelopeId: i.target_envelope_id,
+      accountId: i.account_id,
+    })),
+  };
+}
+
+const moveToActualSchema = z.object({
+  payrollId: z.string().min(1),
+  leftoverEnvelopeId: z.string().min(1),
+  leftoverAccountId: z.string().min(1),
+});
+
+export type MoveToActualInput = z.infer<typeof moveToActualSchema>;
+
+// PB-2, PB-3, PB-4, IV: fills every envelope/spendable item (and the leftover) into its own
+// account, lists any transfer still needed to get cash there, and locks the payroll's budget
+// items. card_bill items draw down their account the same way but credit no envelope of their
+// own (lib/engine/payroll.ts's planMoveToActual) - the cards feature (T060+) picks that up later.
+export async function moveToActual(
+  input: MoveToActualInput,
+): Promise<Result<{ transferChecklist: TransferRow[] }>> {
+  const parsed = moveToActualSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, reason: parsed.error.issues[0].message };
+  const { payrollId, leftoverEnvelopeId, leftoverAccountId } = parsed.data;
+
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+  const lockReason = await payrollLockReason(supabase, payrollId);
+  if (lockReason) return { ok: false, reason: lockReason };
+
+  const { income, items } = await loadPayrollBudget(supabase, payrollId);
+  const plan = planMoveToActual(
+    income,
+    items,
+    leftoverEnvelopeId,
+    leftoverAccountId,
+  );
+  const totalIncome = income.reduce((sum, i) => sum + i.amount.amountMinor, 0);
+  const totalItems = items.reduce((sum, i) => sum + i.amount.amountMinor, 0);
+  if (totalIncome - totalItems < 0) {
+    return {
+      ok: false,
+      reason:
+        "You've budgeted more than your income - leftover can't go negative.",
+    };
+  }
+
+  if (plan.envelopeFills.length > 0) {
+    const occurredAt = new Date().toISOString().slice(0, 10);
+    const { error } = await supabase.from("transactions").insert(
+      plan.envelopeFills.map((fill) => ({
+        household_id: householdId,
+        occurred_at: occurredAt,
+        envelope_id: fill.envelopeId,
+        account_id: fill.accountId,
+        amount: fill.amount.amountMinor,
+        currency: fill.amount.currency,
+        kind: "payroll_fill",
+        description: "Move to actual",
+        link_id: payrollId,
+      })),
+    );
+    if (error) return { ok: false, reason: error.message };
+  }
+
+  let transferChecklist: TransferRow[] = [];
+  if (plan.transfers.length > 0) {
+    const { data: inserted, error } = await supabase
+      .from("transfers")
+      .insert(
+        plan.transfers.map((t) => ({
+          household_id: householdId,
+          payroll_id: payrollId,
+          from_account_id: t.fromAccountId,
+          to_account_id: t.toAccountId,
+          amount: t.amount.amountMinor,
+        })),
+      )
+      .select("id, from_account_id, to_account_id, amount, done_at");
+    if (error) return { ok: false, reason: error.message };
+    transferChecklist = (inserted ?? []).map((t) => ({
+      id: t.id,
+      fromAccountId: t.from_account_id,
+      toAccountId: t.to_account_id,
+      amountMinor: t.amount,
+      doneAt: t.done_at,
+    }));
+  }
+
+  const { error: moveError } = await supabase
+    .from("payrolls")
+    .update({
+      moved_at: new Date().toISOString(),
+      leftover_envelope_id: leftoverEnvelopeId,
+    })
+    .eq("id", payrollId);
+  if (moveError) return { ok: false, reason: moveError.message };
+
+  return { ok: true, transferChecklist };
+}
+
+const tickTransferSchema = z.object({ transferId: z.string().min(1) });
+
+// PB-3: ticking off a transfer just records that the owner moved the real money - idempotent,
+// re-ticking an already-done transfer changes nothing worth refusing.
+export async function tickTransfer(
+  input: z.infer<typeof tickTransferSchema>,
+): Promise<Result<object>> {
+  const parsed = tickTransferSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, reason: parsed.error.issues[0].message };
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("transfers")
+    .update({ done_at: new Date().toISOString() })
+    .eq("id", parsed.data.transferId);
+  if (error) return { ok: false, reason: error.message };
+  return { ok: true };
+}
+
+const undoMoveToActualSchema = z.object({ payrollId: z.string().min(1) });
+
+// PB-3, PB-4, IV: undo is offered only right within the window right after moving to actual
+// (same ~10s window as undoTransaction) - it reverses every envelope fill this created and the
+// transfer checklist with it, then unlocks the payroll's items again.
+export async function undoMoveToActual(
+  input: z.infer<typeof undoMoveToActualSchema>,
+): Promise<Result<object>> {
+  const parsed = undoMoveToActualSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, reason: parsed.error.issues[0].message };
+  const { payrollId } = parsed.data;
+  const supabase = await createClient();
+
+  const { data: payroll, error: fetchError } = await supabase
+    .from("payrolls")
+    .select("moved_at")
+    .eq("id", payrollId)
+    .single();
+  if (fetchError || !payroll.moved_at) {
+    return { ok: false, reason: "This can no longer be undone." };
+  }
+  if (!isWithinUndoWindow(new Date(payroll.moved_at), new Date())) {
+    return { ok: false, reason: "This can no longer be undone." };
+  }
+
+  const { error: deleteTransfersError } = await supabase
+    .from("transfers")
+    .delete()
+    .eq("payroll_id", payrollId);
+  if (deleteTransfersError) {
+    return { ok: false, reason: deleteTransfersError.message };
+  }
+
+  const { error: deleteFillsError } = await supabase
+    .from("transactions")
+    .delete()
+    .eq("link_id", payrollId)
+    .eq("kind", "payroll_fill");
+  if (deleteFillsError) return { ok: false, reason: deleteFillsError.message };
+
+  const { error: unlockError } = await supabase
+    .from("payrolls")
+    .update({ moved_at: null })
+    .eq("id", payrollId);
+  if (unlockError) return { ok: false, reason: unlockError.message };
+
   return { ok: true };
 }

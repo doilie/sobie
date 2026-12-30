@@ -16,7 +16,10 @@ import {
   changePayrollDate,
   deleteBudgetItem,
   deleteIncomeLine,
+  moveToActual,
   reorderSections,
+  tickTransfer,
+  undoMoveToActual,
   upsertBudgetItem,
   upsertBudgetSection,
   upsertIncomeLine,
@@ -25,6 +28,13 @@ import {
   type UpsertIncomeLineInput,
 } from "@/lib/actions/budget";
 import { formatMoney, type CurrencyMeta } from "@/lib/engine/money";
+import {
+  leftover,
+  planMoveToActual,
+  type BudgetItem,
+  type IncomeLine,
+} from "@/lib/engine/payroll";
+import { isWithinUndoWindow } from "@/lib/engine/undo";
 
 export type PayrollOption = { id: string; payDate: string; moved: boolean };
 export type BudgetItemRow = {
@@ -46,6 +56,13 @@ export type IncomeLineRow = {
   name: string;
   amountMinor: number;
   accountId: string;
+};
+export type TransferRow = {
+  id: string;
+  fromAccountName: string;
+  toAccountName: string;
+  amountMinor: number;
+  done: boolean;
 };
 type Account = { id: string; name: string };
 type Envelope = { id: string; name: string; kind: string };
@@ -73,22 +90,28 @@ export function BudgetBoard({
   payrolls,
   selectedPayrollId,
   moved,
+  movedAt,
+  defaultLeftoverEnvelopeId,
   sections,
   income,
   leftoverMinor,
   currency,
   accounts,
   envelopes,
+  transfers,
 }: {
   payrolls: PayrollOption[];
   selectedPayrollId: string;
   moved: boolean;
+  movedAt: string | null;
+  defaultLeftoverEnvelopeId: string | null;
   sections: BudgetSectionRow[];
   income: IncomeLineRow[];
   leftoverMinor: number;
   currency: CurrencyMeta;
   accounts: Account[];
   envelopes: Envelope[];
+  transfers: TransferRow[];
 }) {
   const { showToast, openSheet, closeSheet } = useShell();
   const router = useRouter();
@@ -300,6 +323,181 @@ export function BudgetBoard({
     router.refresh();
   }
 
+  const envelopeNameById = new Map(envelopes.map((e) => [e.id, e.name]));
+  const accountNameById = new Map(accounts.map((a) => [a.id, a.name]));
+
+  function currentBudget(): { income: IncomeLine[]; items: BudgetItem[] } {
+    return {
+      income: income.map((i) => ({
+        name: i.name,
+        amount: { amountMinor: i.amountMinor, currency: currency.code },
+        accountId: i.accountId,
+      })),
+      items: sections.flatMap((s) =>
+        s.items.map((i) => ({
+          id: i.id,
+          amount: { amountMinor: i.amountMinor, currency: currency.code },
+          targetKind: i.targetKind,
+          targetEnvelopeId: i.targetEnvelopeId,
+          accountId: i.accountId,
+        })),
+      ),
+    };
+  }
+
+  function openMoveToActual(error?: string) {
+    const ref: MutableRefObject<{
+      leftoverEnvelopeId: string;
+      leftoverAccountId: string;
+    }> = {
+      current: {
+        leftoverEnvelopeId: defaultLeftoverEnvelopeId ?? envelopes[0]?.id ?? "",
+        leftoverAccountId: accounts[0]?.id ?? "",
+      },
+    };
+
+    async function confirm() {
+      const result = await moveToActual({
+        payrollId: selectedPayrollId,
+        leftoverEnvelopeId: ref.current.leftoverEnvelopeId,
+        leftoverAccountId: ref.current.leftoverAccountId,
+      });
+      if (!result.ok) {
+        openMoveToActual(result.reason);
+        return;
+      }
+      closeSheet();
+      router.refresh();
+      showToast("Moved to actual.", { onUndo: () => void handleUndo() });
+    }
+
+    function render() {
+      const { income: incomeLines, items } = currentBudget();
+      const plan = planMoveToActual(
+        incomeLines,
+        items,
+        ref.current.leftoverEnvelopeId,
+        ref.current.leftoverAccountId,
+      );
+      const leftoverAmount = leftover(
+        incomeLines.map((i) => i.amount),
+        items,
+      );
+
+      openSheet({
+        title: "Move to actual",
+        error:
+          leftoverAmount.amountMinor < 0
+            ? "Leftover is negative - reduce items or add income first."
+            : error,
+        saveLabel: "Confirm",
+        onSave: () => void confirm(),
+        children: (
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+          >
+            <label style={labelStyle}>
+              Leftover envelope
+              <select
+                style={inputStyle}
+                defaultValue={ref.current.leftoverEnvelopeId}
+                onChange={(e) => {
+                  ref.current.leftoverEnvelopeId = e.target.value;
+                  render();
+                }}
+              >
+                {envelopes.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={labelStyle}>
+              Leftover account
+              <select
+                style={inputStyle}
+                defaultValue={ref.current.leftoverAccountId}
+                onChange={(e) => {
+                  ref.current.leftoverAccountId = e.target.value;
+                  render();
+                }}
+              >
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div
+              style={{ display: "flex", flexDirection: "column", gap: "4px" }}
+            >
+              <div style={{ fontWeight: 700 }}>Fills</div>
+              {plan.envelopeFills.map((f, i) => (
+                <div
+                  key={i}
+                  style={{ display: "flex", justifyContent: "space-between" }}
+                >
+                  <span>
+                    {envelopeNameById.get(f.envelopeId) ?? f.envelopeId}
+                  </span>
+                  <span>{money(f.amount.amountMinor)}</span>
+                </div>
+              ))}
+              {plan.transfers.length > 0 && (
+                <>
+                  <div style={{ fontWeight: 700, marginTop: "8px" }}>
+                    Transfers needed
+                  </div>
+                  {plan.transfers.map((t, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                      }}
+                    >
+                      <span>
+                        {accountNameById.get(t.fromAccountId) ??
+                          t.fromAccountId}{" "}
+                        → {accountNameById.get(t.toAccountId) ?? t.toAccountId}
+                      </span>
+                      <span>{money(t.amount.amountMinor)}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    render();
+  }
+
+  async function handleUndo() {
+    const result = await undoMoveToActual({ payrollId: selectedPayrollId });
+    showToast(result.ok ? "Move to actual undone." : result.reason, {
+      durationMs: 2500,
+    });
+    router.refresh();
+  }
+
+  async function handleTick(transferId: string) {
+    const result = await tickTransfer({ transferId });
+    if (!result.ok) {
+      showToast(result.reason);
+      return;
+    }
+    router.refresh();
+  }
+
+  const withinUndoWindow = movedAt
+    ? isWithinUndoWindow(new Date(movedAt), new Date())
+    : false;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <div
@@ -331,7 +529,52 @@ export function BudgetBoard({
       {moved && (
         <div style={{ ...cardStyle, padding: "12px 16px", color: "#5B6661" }}>
           This payroll is locked - it has already been moved to actual.
+          {withinUndoWindow && (
+            <button
+              type="button"
+              style={{ ...secondaryButtonStyle, marginLeft: "10px" }}
+              onClick={() => void handleUndo()}
+            >
+              Undo
+            </button>
+          )}
         </div>
+      )}
+
+      {moved && transfers.length > 0 && (
+        <section
+          style={{
+            ...cardStyle,
+            padding: "18px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "10px",
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: "16px" }}>Transfers</h2>
+          {transfers.map((t) => (
+            <div
+              key={t.id}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
+              }}
+            >
+              <span>
+                {t.fromAccountName} → {t.toAccountName}: {money(t.amountMinor)}
+              </span>
+              <button
+                type="button"
+                style={t.done ? primaryButtonStyle : secondaryButtonStyle}
+                onClick={() => void handleTick(t.id)}
+              >
+                {t.done ? "Done" : "Mark done"}
+              </button>
+            </div>
+          ))}
+        </section>
       )}
 
       <div
@@ -350,13 +593,22 @@ export function BudgetBoard({
           </div>
         </div>
         {!moved && (
-          <button
-            type="button"
-            style={secondaryButtonStyle}
-            onClick={() => openChangeDate()}
-          >
-            Change payday
-          </button>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button
+              type="button"
+              style={secondaryButtonStyle}
+              onClick={() => openChangeDate()}
+            >
+              Change payday
+            </button>
+            <button
+              type="button"
+              style={primaryButtonStyle}
+              onClick={() => openMoveToActual()}
+            >
+              Move to actual
+            </button>
+          </div>
         )}
       </div>
 
@@ -663,10 +915,13 @@ function ItemFields({
           style={inputStyle}
           defaultValue={initial.targetKind}
           onChange={(e) => {
-            const nextKind = e.target.value as UpsertBudgetItemInput["targetKind"];
+            const nextKind = e.target
+              .value as UpsertBudgetItemInput["targetKind"];
             formRef.current.targetKind = nextKind;
             formRef.current.targetEnvelopeId =
-              nextKind === "card_bill" ? undefined : (envelopes[0]?.id ?? undefined);
+              nextKind === "card_bill"
+                ? undefined
+                : (envelopes[0]?.id ?? undefined);
             setTargetKind(nextKind);
           }}
         >

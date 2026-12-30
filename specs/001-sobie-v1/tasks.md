@@ -86,7 +86,7 @@
 - [X] T050 [US3] Migrations in `supabase/migrations/` for `payrolls` (`pay_date`, `moved_at`, `leftover_envelope_id`), `budget_sections` (`payroll_id`, `name`, `sort`, `color`), `budget_items` (`section_id`, `name`, `amount`, `target_kind`, `target_envelope_id`, `account_id`), `transfers` (`payroll_id`, `from_account_id`, `to_account_id`, `amount`, `done_at`), with a trigger refusing `UPDATE`/`DELETE` on `budget_items` once the parent `payrolls.moved_at` is set (PB-4, constitution VI)
 - [X] T051 [US3] Write failing tests in `tests/engine/payroll.test.ts` for leftover and move-to-actual writes and the transfer list (PB-2, PB-3), then implement `lib/engine/payroll.ts` (`leftover`, `isPayrollLocked`, `planMoveToActual`, `cardCoverageWindow` per `contracts/engine-api.md`)
 - [X] T052 [US3] Budget screen (`app/(app)/budget/page.tsx`): payroll switcher, `data-model.md``budget_sections.sort`/`color` reorder, item form editing `budget_items.amount`/`target_kind`, via `lib/actions/budget.ts` (`upsertBudgetItem`, `reorderSections`, `changePayrollDate`) (PB-1, PB-5)
-- [ ] T053 [US3] Move-to-actual flow (`components/budget/move-to-actual-sheet.tsx`) and transfers checklist ticking `data-model.md``transfers.done_at`, via `lib/actions/budget.ts` (`moveToActual`, `tickTransfer`, `undoMoveToActual`) (PB-3, IV)
+- [X] T053 [US3] Move-to-actual flow (`components/budget/move-to-actual-sheet.tsx`) and transfers checklist ticking `data-model.md``transfers.done_at`, via `lib/actions/budget.ts` (`moveToActual`, `tickTransfer`, `undoMoveToActual`) (PB-3, IV)
 
 **Checkpoint**: US1, US2 and US3 all work independently; payroll fills real envelopes.
 
