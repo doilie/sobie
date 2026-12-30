@@ -102,7 +102,7 @@
 - [X] T061 [US4] Write failing tests in `tests/engine/cards.test.ts` for `data-model.md``cards.cutoff_day` clamping and statement membership (CC-1, CC-6), then implement `clampCutoff`/`statementFor`/`statementStatus` in `lib/engine/cards.ts`
 - [X] T062 [US4] Write failing tests for `card_charges.installments`/`repeat_monthly` expansion (CC-2, CC-3), then implement `expandChargeOccurrences` in `lib/engine/cards.ts`
 - [X] T063 [US4] Write failing tests for card budget per payroll and over-budget rules (PB-6, CC-5), then implement `cardBudgetRemaining` in `lib/engine/cards.ts`
-- [ ] T064 [US4] Write failing tests for allocation and the pay gate (CC-4, CC-7, CC-8, CC-9), then implement `allocate`/`canMarkStatementPaid`/`planMarkPaid` in `lib/engine/allocation.ts`
+- [X] T064 [US4] Write failing tests for allocation and the pay gate (CC-4, CC-7, CC-8, CC-9), then implement `allocate`/`canMarkStatementPaid`/`planMarkPaid` in `lib/engine/allocation.ts`
 - [ ] T065 [US4] Card charge form (`components/cards/add-charge-sheet.tsx`) with pay-with options, repeat and installments, calling `lib/actions/cards.ts` (`addCardCharge`) — `data-model.md``card_charges.pay_source` and `budget_item_id` (required when `pay_source = 'card_budget'`, per `contracts/server-actions.md`)
 - [ ] T066 [US4] Cards screen (`app/(app)/cards/page.tsx`): rust hero (Paid from / By pay account, Left/Used), statements to pay, building up, colour legend, in `components/cards/`
 - [ ] T067 [US4] Allocate sheet (`components/cards/allocate-sheet.tsx`, writing `data-model.md``charge_allocations.occurrence_index`/`pay_source` rows) and Mark-as-paid (writing `statement_payments`), via `lib/actions/cards.ts` (`allocateCharge`, `undoAllocateCharge`, `markStatementPaid`, `undoStatementPayment`)
