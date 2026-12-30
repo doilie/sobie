@@ -10,6 +10,15 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3000",
   },
+  expect: {
+    toHaveScreenshot: {
+      // Font anti-aliasing differs slightly even between matching Linux environments (verified:
+      // the committed baselines were generated in the same Docker image as CI's Playwright
+      // version, yet ubuntu-latest's own runner still differed by ~1% of pixels). A real visual
+      // regression changes far more than this.
+      maxDiffPixelRatio: 0.02,
+    },
+  },
   projects: [
     {
       name: "mobile-390",
