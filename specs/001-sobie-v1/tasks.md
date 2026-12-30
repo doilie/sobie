@@ -24,8 +24,8 @@
 
 ### Engine: money and ledger
 
-- [ ] T010 Write failing tests for money in `tests/engine/money.test.ts`: minor units, half-up conversion per `data-model.md``currencies.decimals` (0–3), formatting with `−₱` (constitution I)
-- [ ] T011 Implement `lib/engine/money.ts` (`convert`, `add`/`subtract`, `formatMoney` per `contracts/engine-api.md`) — done when T010 passes
+- [X] T010 Write failing tests for money in `tests/engine/money.test.ts`: minor units, half-up conversion per `data-model.md``currencies.decimals` (0–3), formatting with `−₱` (constitution I)
+- [X] T011 Implement `lib/engine/money.ts` (`convert`, `add`/`subtract`, `formatMoney` per `contracts/engine-api.md`) — done when T010 passes
 - [ ] T012 Write failing tests for ledger balances in `tests/engine/ledger.test.ts`: by `data-model.md``transactions.account_id`, by `transactions.envelope_id`, by the (envelope, account) pair, converted to pesos (EN-1, EN-2)
 - [ ] T013 Implement `lib/engine/ledger.ts` (`accountBalance`, `envelopeBalance`, `envelopeAccountBreakdown`, `moneyTabTotals` per `contracts/engine-api.md`) — done when T012 passes
 
