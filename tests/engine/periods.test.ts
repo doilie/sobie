@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildSpendingPeriods, currentPeriod } from "@/lib/engine/periods";
+import {
+  buildSpendingPeriods,
+  currentPeriod,
+  isEnvelopePending,
+  mood,
+  perDayAllowance,
+} from "@/lib/engine/periods";
 
 describe("buildSpendingPeriods (SP-3)", () => {
   it("builds one period when the next payroll is 15 days away or less", () => {
@@ -85,5 +91,87 @@ describe("currentPeriod (SP-3)", () => {
   it("throws when no period covers today", () => {
     const periods = [{ start: "2026-12-30", end: "2026-12-31" }];
     expect(() => currentPeriod(periods, "2027-02-01")).toThrow();
+  });
+});
+
+describe("isEnvelopePending (SP-2)", () => {
+  it("is not pending when startsOn is unset", () => {
+    expect(isEnvelopePending({}, "2026-12-21")).toBe(false);
+  });
+
+  it("is pending while startsOn is still in the future (spec example: Dec 21, starts Dec 24)", () => {
+    expect(isEnvelopePending({ startsOn: "2026-12-24" }, "2026-12-21")).toBe(
+      true,
+    );
+  });
+
+  it("is no longer pending once startsOn arrives (spec example: Dec 24, starts Dec 24)", () => {
+    expect(isEnvelopePending({ startsOn: "2026-12-24" }, "2026-12-24")).toBe(
+      false,
+    );
+  });
+
+  it("is not pending once startsOn is in the past", () => {
+    expect(isEnvelopePending({ startsOn: "2026-12-24" }, "2026-12-25")).toBe(
+      false,
+    );
+  });
+});
+
+describe("perDayAllowance (SP-1)", () => {
+  it("divides spendable cash now by days left in the period (spec example)", () => {
+    // Daily ₱1,650 + Dining ₱750 with 3 days left shows ₱800.00/day.
+    const period = { start: "2026-09-01", end: "2026-09-10" };
+    const result = perDayAllowance(
+      [
+        { balance: { amountMinor: 165_000, currency: "PHP" }, pending: false },
+        { balance: { amountMinor: 75_000, currency: "PHP" }, pending: false },
+      ],
+      period,
+      "2026-09-08", // 3 days left: 8th, 9th, 10th
+    );
+    expect(result).toEqual({ amountMinor: 80_000, currency: "PHP" });
+  });
+
+  it("excludes pending envelopes from the total (SP-2)", () => {
+    const period = { start: "2026-09-01", end: "2026-09-10" };
+    const result = perDayAllowance(
+      [
+        { balance: { amountMinor: 100_000, currency: "PHP" }, pending: false },
+        { balance: { amountMinor: 900_000, currency: "PHP" }, pending: true },
+      ],
+      period,
+      "2026-09-10", // 1 day left
+    );
+    expect(result).toEqual({ amountMinor: 100_000, currency: "PHP" });
+  });
+
+  it("rounds half up, away from zero", () => {
+    const period = { start: "2026-09-01", end: "2026-09-02" };
+    const result = perDayAllowance(
+      [{ balance: { amountMinor: 5, currency: "PHP" }, pending: false }],
+      period,
+      "2026-09-01", // 2 days left: 5 / 2 = 2.5 -> 3
+    );
+    expect(result).toEqual({ amountMinor: 3, currency: "PHP" });
+  });
+});
+
+describe("mood (SP-7)", () => {
+  const threshold = { amountMinor: 50_000, currency: "PHP" };
+
+  it("is worried when the per-day allowance is below the threshold", () => {
+    expect(mood({ amountMinor: 49_999, currency: "PHP" }, threshold)).toBe(
+      "worried",
+    );
+  });
+
+  it("is happy when the per-day allowance is at or above the threshold", () => {
+    expect(mood({ amountMinor: 50_000, currency: "PHP" }, threshold)).toBe(
+      "happy",
+    );
+    expect(mood({ amountMinor: 50_001, currency: "PHP" }, threshold)).toBe(
+      "happy",
+    );
   });
 });
