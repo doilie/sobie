@@ -153,6 +153,54 @@ export async function seedSpendableHousehold(
   };
 }
 
+export type CardWithCharge = {
+  cardId: string;
+  cardName: string;
+  cutoffOn: string;
+};
+
+// Seeds a card with a single unallocated charge inside its first statement, the minimum needed
+// to exercise the per-statement CSV export route (CC-10) without wiring up envelopes/budgets.
+export async function seedCardWithCharge(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<CardWithCharge> {
+  const { data: bank } = await admin
+    .from("banks")
+    .insert({ household_id: householdId, name: "Test Bank" })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const cardName = "Test Card";
+  const { data: card } = await admin
+    .from("cards")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: cardName,
+      cutoff_day: 28,
+      due_offset_days: 20,
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  await admin
+    .from("card_charges")
+    .insert({
+      household_id: householdId,
+      card_id: card!.id,
+      charged_on: "2026-01-10",
+      amount: 15000,
+      description: "Test Charge",
+      pay_source: "unallocated",
+    })
+    .throwOnError();
+
+  return { cardId: card!.id, cardName, cutoffOn: "2026-01-28" };
+}
+
 // Seeds a single open (not-yet-moved) payroll, the minimum /budget needs to show a payday to
 // change (PB-5) or move to actual (PB-2/PB-3).
 export async function seedOpenPayroll(
