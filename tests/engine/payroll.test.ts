@@ -227,6 +227,30 @@ describe("planMoveToActual (PB-2, PB-3)", () => {
     ]);
   });
 
+  it("fills a card_bill item's own card_budget envelope when one is mapped for it (CC-4, CC-5)", () => {
+    const income: IncomeLine[] = [
+      { name: "Salary", amount: php(1_000_000), accountId: "acc-income" },
+    ];
+    const items: BudgetItem[] = [
+      {
+        id: "i1",
+        amount: php(200_000),
+        targetKind: "card_bill",
+        targetEnvelopeId: null,
+        accountId: "acc-card",
+      },
+    ];
+    const plan = planMoveToActual(income, items, "env-leftover", "acc-income", {
+      i1: "env-card-budget",
+    });
+
+    expect(plan.envelopeFills).toContainEqual({
+      envelopeId: "env-card-budget",
+      accountId: "acc-card",
+      amount: php(200_000),
+    });
+  });
+
   it("nets transfers across several accounts to the minimum number needed", () => {
     const income: IncomeLine[] = [
       { name: "Salary", amount: php(500_000), accountId: "acc-a" },

@@ -60,9 +60,9 @@ beforeAll(async () => {
   cardId = card.rows[0].id;
 
   const charge = await pool.query<{ id: string }>(
-    `insert into card_charges (household_id, card_id, charged_on, amount, description, pay_source, source_envelope_id)
-     values ($1, $2, current_date, 100000, 'Groceries', 'envelope', $3) returning id`,
-    [householdId, cardId, envelopeId],
+    `insert into card_charges (household_id, card_id, charged_on, amount, description, pay_source, source_envelope_id, source_account_id)
+     values ($1, $2, current_date, 100000, 'Groceries', 'envelope', $3, $4) returning id`,
+    [householdId, cardId, envelopeId, accountId],
   );
   chargeId = charge.rows[0].id;
 });
@@ -97,9 +97,19 @@ describe("card_charges constraints (CC-2, CC-3, CC-4)", () => {
   it("refuses pay_source envelope without source_envelope_id", async () => {
     await expect(
       pool.query(
-        `insert into card_charges (household_id, card_id, charged_on, amount, description, pay_source)
-         values ($1, $2, current_date, 100000, 'Bad', 'envelope')`,
-        [householdId, cardId],
+        `insert into card_charges (household_id, card_id, charged_on, amount, description, pay_source, source_account_id)
+         values ($1, $2, current_date, 100000, 'Bad', 'envelope', $3)`,
+        [householdId, cardId, accountId],
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("refuses pay_source envelope without source_account_id", async () => {
+    await expect(
+      pool.query(
+        `insert into card_charges (household_id, card_id, charged_on, amount, description, pay_source, source_envelope_id)
+         values ($1, $2, current_date, 100000, 'Bad', 'envelope', $3)`,
+        [householdId, cardId, envelopeId],
       ),
     ).rejects.toThrow();
   });
@@ -137,9 +147,9 @@ describe("charge_allocations constraints (CC-7)", () => {
 
   it("allows one allocation row per occurrence and refuses a second for the same occurrence", async () => {
     const result = await pool.query<{ id: string }>(
-      `insert into charge_allocations (household_id, charge_id, occurrence_index, pay_source, source_envelope_id)
-       values ($1, $2, 0, 'envelope', $3) returning id`,
-      [householdId, chargeId, envelopeId],
+      `insert into charge_allocations (household_id, charge_id, occurrence_index, pay_source, source_envelope_id, source_account_id)
+       values ($1, $2, 0, 'envelope', $3, $4) returning id`,
+      [householdId, chargeId, envelopeId, accountId],
     );
     expect(result.rows).toHaveLength(1);
 
