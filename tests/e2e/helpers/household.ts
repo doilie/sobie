@@ -1,0 +1,219 @@
+import { execSync } from "node:child_process";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Page } from "@playwright/test";
+
+export function localStatus(): {
+  API_URL: string;
+  SECRET_KEY: string;
+  PUBLISHABLE_KEY: string;
+} {
+  return JSON.parse(
+    execSync("npx supabase status -o json", { encoding: "utf-8" }),
+  );
+}
+
+export type TestSession = {
+  admin: SupabaseClient;
+  userId: string;
+  householdId: string;
+};
+
+// Signs a brand-new user in via Supabase's local admin API instead of driving a real Google
+// consent screen (research.md's testing decision: avoid real Google OAuth in CI), handing the
+// resulting session to the app's test-only /auth/test-session route - the same pattern
+// tests/e2e/sign-in.spec.ts proved out for AC-1, generalised here for reuse by specs that need
+// a signed-in household to seed data into.
+export async function signInNewUser(
+  page: Page,
+  baseURL: string,
+): Promise<TestSession> {
+  const { API_URL, SECRET_KEY, PUBLISHABLE_KEY } = localStatus();
+  const admin = createClient(API_URL, SECRET_KEY);
+  const email = `e2e-${Date.now()}-${Math.random().toString(36).slice(2)}@example.test`;
+
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+    type: "magiclink",
+    email,
+  });
+  if (linkError) throw linkError;
+
+  const anon = createClient(API_URL, PUBLISHABLE_KEY);
+  const { data: verified, error: verifyError } = await anon.auth.verifyOtp({
+    token_hash: link!.properties!.hashed_token,
+    // GoTrue returns verification_type "signup" rather than "magiclink" for an email with no
+    // existing user yet - match whatever it actually issued rather than assuming "magiclink".
+    type: link!.properties!.verification_type as "signup",
+  });
+  if (verifyError) throw verifyError;
+  const session = verified.session!;
+  const userId = verified.user!.id;
+
+  await page.goto(baseURL);
+  const response = await page.request.post(`${baseURL}/auth/test-session`, {
+    data: {
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    },
+  });
+  if (!response.ok()) throw new Error("test-session rejected the session");
+
+  // The first-sign-in trigger (T023) runs inside the same insert as auth.users, so it's usually
+  // already there - but poll briefly rather than assume, since this runs over the network.
+  let householdId: string | null = null;
+  for (let i = 0; i < 20; i++) {
+    const { data } = await admin
+      .from("profiles")
+      .select("household_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (data) {
+      householdId = data.household_id;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  if (!householdId) throw new Error("household was not created in time");
+
+  return { admin, userId, householdId };
+}
+
+export async function deleteTestUser(
+  admin: SupabaseClient,
+  userId: string,
+): Promise<void> {
+  await admin.auth.admin.deleteUser(userId);
+}
+
+export type SpendableHousehold = {
+  bankId: string;
+  accountId: string;
+  envelopeId: string;
+};
+
+// Seeds the minimum a household needs to log spending or add money (SP-5, SP-6): a currency, a
+// bank, an account, and one spendable envelope.
+export async function seedSpendableHousehold(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<SpendableHousehold> {
+  await admin
+    .from("currencies")
+    .insert({
+      household_id: householdId,
+      code: "PHP",
+      symbol: "\u20b1",
+      rate_to_base_micro: 1_000_000,
+      decimals: 2,
+    })
+    .throwOnError();
+
+  const { data: bank } = await admin
+    .from("banks")
+    .insert({ household_id: householdId, name: "Test Bank" })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: account } = await admin
+    .from("accounts")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: "Wallet",
+      currency: "PHP",
+      liquidity: "liquid",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: group } = await admin
+    .from("envelope_groups")
+    .insert({ household_id: householdId, name: "Everyday", sort: 1 })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: envelope } = await admin
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      group_id: group!.id,
+      name: "Daily",
+      kind: "spendable",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  return {
+    bankId: bank!.id,
+    accountId: account!.id,
+    envelopeId: envelope!.id,
+  };
+}
+
+export type CardWithCharge = {
+  cardId: string;
+  cardName: string;
+  cutoffOn: string;
+};
+
+// Seeds a card with a single unallocated charge inside its first statement, the minimum needed
+// to exercise the per-statement CSV export route (CC-10) without wiring up envelopes/budgets.
+export async function seedCardWithCharge(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<CardWithCharge> {
+  const { data: bank } = await admin
+    .from("banks")
+    .insert({ household_id: householdId, name: "Test Bank" })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const cardName = "Test Card";
+  const { data: card } = await admin
+    .from("cards")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: cardName,
+      cutoff_day: 28,
+      due_offset_days: 20,
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  await admin
+    .from("card_charges")
+    .insert({
+      household_id: householdId,
+      card_id: card!.id,
+      charged_on: "2026-01-10",
+      amount: 15000,
+      description: "Test Charge",
+      pay_source: "unallocated",
+    })
+    .throwOnError();
+
+  return { cardId: card!.id, cardName, cutoffOn: "2026-01-28" };
+}
+
+// Seeds a single open (not-yet-moved) payroll, the minimum /budget needs to show a payday to
+// change (PB-5) or move to actual (PB-2/PB-3).
+export async function seedOpenPayroll(
+  admin: SupabaseClient,
+  householdId: string,
+  payDate: string,
+): Promise<{ payrollId: string }> {
+  const { data: payroll } = await admin
+    .from("payrolls")
+    .insert({ household_id: householdId, pay_date: payDate })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  return { payrollId: payroll!.id };
+}
