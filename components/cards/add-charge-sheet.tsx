@@ -8,8 +8,12 @@ import {
   primaryButtonStyle,
   secondaryButtonStyle,
 } from "@/components/money/styles";
+import { Combobox } from "@/components/shared/combobox";
 import { useShell } from "@/components/shell/ShellContext";
 import { addCardCharge, type AddCardChargeInput } from "@/lib/actions/cards";
+import { createCategory } from "@/lib/actions/categories";
+
+const NO_CATEGORY = { id: "", name: "No category" };
 
 export type CardOption = { id: string; name: string };
 export type EnvelopeOption = { id: string; name: string };
@@ -58,6 +62,7 @@ function Fields({
   budgetItems,
   onPaySourceChange,
   onRepeatModeChange,
+  onCreateCategory,
 }: {
   initial: FormState;
   formRef: MutableRefObject<FormState>;
@@ -68,6 +73,7 @@ function Fields({
   budgetItems: BudgetItemOption[];
   onPaySourceChange: (paySource: PaySource) => void;
   onRepeatModeChange: (repeatMode: RepeatMode) => void;
+  onCreateCategory: (name: string) => void;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
@@ -127,20 +133,15 @@ function Fields({
       </label>
       <label style={labelStyle}>
         Category (optional)
-        <select
-          style={inputStyle}
-          defaultValue={initial.categoryId}
-          onChange={(e) => {
-            formRef.current.categoryId = e.target.value;
+        <Combobox
+          options={[NO_CATEGORY, ...categories]}
+          value={initial.categoryId}
+          onChange={(id) => {
+            formRef.current.categoryId = id;
           }}
-        >
-          <option value="">No category</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          onCreate={onCreateCategory}
+          createLabel={(text) => `Create "${text}"`}
+        />
       </label>
 
       <div
@@ -304,6 +305,10 @@ export function AddChargeSheet({
 }) {
   const { showToast, openSheet, closeSheet } = useShell();
   const router = useRouter();
+  // A ref, not state: a newly created category must be visible to the very next openForm()
+  // call inside the same handler that creates it, which a state setter can't guarantee given
+  // React's batching - openForm() always reads the current list from here.
+  const categoriesRef = useRef<CategoryOption[]>(categories);
   const formRef = useRef<FormState>({
     cardId: cards[0]?.id ?? "",
     amountText: "",
@@ -355,7 +360,7 @@ export function AddChargeSheet({
           cards={cards}
           envelopes={envelopes}
           accounts={accounts}
-          categories={categories}
+          categories={categoriesRef.current}
           budgetItems={budgetItems}
           onPaySourceChange={(paySource) => {
             formRef.current = { ...formRef.current, paySource };
@@ -365,9 +370,23 @@ export function AddChargeSheet({
             formRef.current = { ...formRef.current, repeatMode };
             openForm();
           }}
+          onCreateCategory={(name) => void handleCreateCategory(name)}
         />
       ),
     });
+  }
+
+  async function handleCreateCategory(name: string) {
+    const result = await createCategory({ name });
+    if (!result.ok) {
+      openForm(result.reason);
+      return;
+    }
+    if (!categoriesRef.current.some((c) => c.id === result.category.id)) {
+      categoriesRef.current = [...categoriesRef.current, result.category];
+    }
+    formRef.current.categoryId = result.category.id;
+    openForm();
   }
 
   async function handleSave() {

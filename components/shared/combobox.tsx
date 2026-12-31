@@ -46,14 +46,22 @@ export function Combobox({
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
   const lastValueRef = useRef(value);
+  // What `revert()` should fall back to on blur. NOT derived from the `value` prop at revert
+  // time: every caller in this app writes a selection straight into a mutable formRef without
+  // forcing a parent re-render (same pattern as the plain <select>s this replaces), so `value`
+  // can easily still be stale when the user blurs right after picking something. `select()`
+  // keeps this in lockstep with what was actually chosen, independent of whether the parent
+  // ever re-renders.
+  const committedNameRef = useRef(selectedName);
 
   // The selected id can change from outside this component (a fresh form, T086-style default
-  // resyncing, or this component's own onCreate flow once the caller creates the option and
-  // passes the new value back down) - reflect that in the displayed text, but only while the
-  // field isn't mid-edit, so it doesn't clobber what's being typed.
+  // resyncing, or a parent re-render after this component's own onCreate flow) - reflect that
+  // in the displayed text, but only while the field isn't mid-edit, so it doesn't clobber what's
+  // being typed.
   useEffect(() => {
     if (value !== lastValueRef.current) {
       lastValueRef.current = value;
+      committedNameRef.current = selectedName;
       if (document.activeElement !== inputRef.current) {
         setQuery(selectedName);
       }
@@ -84,6 +92,7 @@ export function Combobox({
       return;
     }
     lastValueRef.current = opt.id;
+    committedNameRef.current = opt.name;
     onChange(opt.id);
     setQuery(opt.name);
     setFilterText("");
@@ -91,7 +100,7 @@ export function Combobox({
   }
 
   function revert() {
-    setQuery(selectedName);
+    setQuery(committedNameRef.current);
     setFilterText("");
     setOpen(false);
   }
