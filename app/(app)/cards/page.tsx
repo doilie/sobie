@@ -1,4 +1,8 @@
 import {
+  AllocateSheet,
+  type AllocatableOccurrence,
+} from "@/components/cards/allocate-sheet";
+import {
   AddChargeSheet,
   type BudgetItemOption,
 } from "@/components/cards/add-charge-sheet";
@@ -10,13 +14,12 @@ import {
   type DueTone,
 } from "@/components/cards/StatementRow";
 import {
-  expandChargeOccurrences,
-  statementFor,
-  statementStatus,
-  type CardChargePlan,
-  type ChargeOccurrence,
-  type PaySource,
-} from "@/lib/engine/cards";
+  categorize,
+  loadCardBudgetPayrollMap,
+  loadStatementGroups,
+  type StatementGroup,
+} from "@/lib/cards/statements";
+import { statementStatus } from "@/lib/engine/cards";
 import { BASE_CURRENCY, formatMoney } from "@/lib/engine/money";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,53 +39,21 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((to - from) / 86_400_000);
 }
 
-type EffectiveSource = {
-  paySource: PaySource;
-  budgetItemId: string | null;
-};
-
-type Category =
-  "envelope_outside" | "card_budget_ready" | "card_budget_future" | "none";
-
-function categorize(
-  source: EffectiveSource,
-  movedByBudgetItemId: Map<string, boolean>,
-): Category {
-  if (source.paySource === "unallocated") return "none";
-  if (source.paySource === "card_budget") {
-    return movedByBudgetItemId.get(source.budgetItemId ?? "")
-      ? "card_budget_ready"
-      : "card_budget_future";
-  }
-  return "envelope_outside";
-}
-
 export default async function CardsPage() {
   const supabase = await createClient();
 
   const [
-    { data: cards },
-    { data: charges },
-    { data: allocations },
-    { data: payments },
+    { groups, cardsById },
+    cardBudgetPayrollMap,
     { data: budgetItems },
     { data: currencies },
     { data: envelopes },
     { data: accounts },
     { data: categories },
+    { data: cards },
   ] = await Promise.all([
-    supabase.from("cards").select("id, name, cutoff_day, due_offset_days"),
-    supabase
-      .from("card_charges")
-      .select(
-        "id, card_id, charged_on, amount, pay_source, source_envelope_id, source_account_id, budget_item_id, installments, repeat_monthly",
-      ),
-    supabase
-      .from("charge_allocations")
-      .select(
-        "charge_id, occurrence_index, pay_source, source_envelope_id, source_account_id, budget_item_id",
-      ),
-    supabase.from("statement_payments").select("card_id, cutoff_on"),
+    loadStatementGroups(supabase),
+    loadCardBudgetPayrollMap(supabase),
     supabase
       .from("budget_items")
       .select("id, name, amount, account_id, section_id")
@@ -94,6 +65,7 @@ export default async function CardsPage() {
       .in("kind", ["spendable", "fund"]),
     supabase.from("accounts").select("id, name, currency"),
     supabase.from("categories").select("id, name"),
+    supabase.from("cards").select("id, name"),
   ]);
 
   const phpMeta = (currencies ?? []).find((c) => c.code === BASE_CURRENCY) ?? {
@@ -104,119 +76,39 @@ export default async function CardsPage() {
   const money = (amountMinor: number) =>
     formatMoney({ amountMinor, currency: BASE_CURRENCY }, phpMeta);
 
-  const sectionIds = [...new Set((budgetItems ?? []).map((i) => i.section_id))];
-  const { data: sections } =
-    sectionIds.length > 0
-      ? await supabase
-          .from("budget_sections")
-          .select("id, payroll_id")
-          .in("id", sectionIds)
-      : { data: [] };
-  const payrollIdBySectionId = new Map(
-    (sections ?? []).map((s) => [s.id, s.payroll_id]),
-  );
-  const payrollIds = [...new Set((sections ?? []).map((s) => s.payroll_id))];
+  const payrollIds = [
+    ...new Set([...cardBudgetPayrollMap.values()].map((v) => v.payrollId)),
+  ];
   const { data: payrolls } =
     payrollIds.length > 0
       ? await supabase
           .from("payrolls")
-          .select("id, pay_date, moved_at")
+          .select("id, pay_date")
           .in("id", payrollIds)
       : { data: [] };
   const payrollById = new Map((payrolls ?? []).map((p) => [p.id, p]));
 
-  const movedByBudgetItemId = new Map<string, boolean>();
-  const payrollIdByBudgetItemId = new Map<string, string>();
-  for (const item of budgetItems ?? []) {
-    const payrollId = payrollIdBySectionId.get(item.section_id);
-    if (!payrollId) continue;
-    payrollIdByBudgetItemId.set(item.id, payrollId);
-    movedByBudgetItemId.set(
-      item.id,
-      payrollById.get(payrollId)?.moved_at != null,
-    );
-  }
-
-  const cardsById = new Map(
-    (cards ?? []).map((c) => [
-      c.id,
-      {
-        id: c.id,
-        name: c.name,
-        cutoffDay: c.cutoff_day,
-        dueOffsetDays: c.due_offset_days,
-      },
-    ]),
+  const chargeIds = [
+    ...new Set(
+      [...groups.values()].flatMap((g) => g.occurrences.map((o) => o.chargeId)),
+    ),
+  ];
+  const { data: chargeDescriptions } =
+    chargeIds.length > 0
+      ? await supabase
+          .from("card_charges")
+          .select("id, description")
+          .in("id", chargeIds)
+      : { data: [] };
+  const descriptionByChargeId = new Map(
+    (chargeDescriptions ?? []).map((c) => [c.id, c.description]),
   );
-
-  const allocationByChargeAndIndex = new Map(
-    (allocations ?? []).map((a) => [`${a.charge_id}:${a.occurrence_index}`, a]),
-  );
-
-  const paidStatements = new Set(
-    (payments ?? []).map((p) => `${p.card_id}|${p.cutoff_on}`),
-  );
-
-  type StatementGroup = {
-    cardId: string;
-    cutoffOn: string;
-    occurrences: { occurrence: ChargeOccurrence; source: EffectiveSource }[];
-  };
-  const groups = new Map<string, StatementGroup>();
-
-  for (const charge of charges ?? []) {
-    const card = cardsById.get(charge.card_id);
-    if (!card) continue;
-    const plan: CardChargePlan = {
-      id: charge.id,
-      cardId: charge.card_id,
-      chargedOn: charge.charged_on,
-      amount: { amountMinor: charge.amount, currency: BASE_CURRENCY },
-      installments: charge.installments,
-      repeatMonthly: charge.repeat_monthly,
-      paySource: charge.pay_source,
-      sourceEnvelopeId: charge.source_envelope_id,
-      sourceAccountId: charge.source_account_id,
-      budgetItemId: charge.budget_item_id,
-    };
-    const occurrences = expandChargeOccurrences(plan, today());
-
-    for (const occurrence of occurrences) {
-      const source: EffectiveSource =
-        occurrence.occurrenceIndex === 0
-          ? {
-              paySource: charge.pay_source,
-              budgetItemId: charge.budget_item_id,
-            }
-          : (() => {
-              const alloc = allocationByChargeAndIndex.get(
-                `${charge.id}:${occurrence.occurrenceIndex}`,
-              );
-              return alloc
-                ? {
-                    paySource: alloc.pay_source,
-                    budgetItemId: alloc.budget_item_id,
-                  }
-                : { paySource: "unallocated" as const, budgetItemId: null };
-            })();
-
-      const { cutoffOn } = statementFor(card, occurrence.occursOn);
-      const key = `${card.id}|${cutoffOn}`;
-      if (paidStatements.has(key)) continue;
-      const group: StatementGroup = groups.get(key) ?? {
-        cardId: card.id,
-        cutoffOn,
-        occurrences: [],
-      };
-      group.occurrences.push({ occurrence, source });
-      groups.set(key, group);
-    }
-  }
 
   const toPay: { key: string; group: StatementGroup }[] = [];
   const buildingUp: { key: string; group: StatementGroup }[] = [];
   for (const [key, group] of groups) {
-    const card = cardsById.get(group.cardId)!;
+    const card = cardsById.get(group.cardId);
+    if (!card) continue;
     const status = statementStatus(card, group.cutoffOn, today());
     (status === "billed" ? toPay : buildingUp).push({ key, group });
   }
@@ -226,7 +118,7 @@ export default async function CardsPage() {
   function coverageOf(group: StatementGroup): CoverageTotals {
     const totals: CoverageTotals = { ready: 0, future: 0, none: 0 };
     for (const { occurrence, source } of group.occurrences) {
-      const category = categorize(source, movedByBudgetItemId);
+      const category = categorize(source, cardBudgetPayrollMap);
       if (category === "none") totals.none += occurrence.amount.amountMinor;
       else if (category === "card_budget_future")
         totals.future += occurrence.amount.amountMinor;
@@ -242,6 +134,23 @@ export default async function CardsPage() {
     );
   }
 
+  function unallocatedOf(group: StatementGroup): AllocatableOccurrence[] {
+    return group.occurrences
+      .filter(({ source }) => source.paySource === "unallocated")
+      .map(({ occurrence, chargeId }) => ({
+        chargeId,
+        occurrenceIndex: occurrence.occurrenceIndex,
+        description: descriptionByChargeId.get(chargeId) ?? "Charge",
+        amountFormatted: money(occurrence.amount.amountMinor),
+      }));
+  }
+
+  // CC-8: ready to pay once nothing is left unallocated or waiting on a payroll.
+  function canMarkPaidOf(group: StatementGroup): boolean {
+    const coverage = coverageOf(group);
+    return coverage.none === 0 && coverage.future === 0;
+  }
+
   // Hero: totals across unpaid billed statements only (what's actually owed right now).
   const heroCategoryTotals = { envelope_outside: 0, none: 0 };
   const payrollBudgetTotals = new Map<
@@ -252,13 +161,15 @@ export default async function CardsPage() {
   for (const { group } of toPay) {
     heroTotal += totalOf(group);
     for (const { occurrence, source } of group.occurrences) {
-      const category = categorize(source, movedByBudgetItemId);
+      const category = categorize(source, cardBudgetPayrollMap);
       if (category === "envelope_outside")
         heroCategoryTotals.envelope_outside += occurrence.amount.amountMinor;
       else if (category === "none")
         heroCategoryTotals.none += occurrence.amount.amountMinor;
       else if (source.budgetItemId) {
-        const payrollId = payrollIdByBudgetItemId.get(source.budgetItemId);
+        const payrollId = cardBudgetPayrollMap.get(
+          source.budgetItemId,
+        )?.payrollId;
         if (payrollId) {
           const entry = payrollBudgetTotals.get(payrollId) ?? {
             amount: 0,
@@ -271,7 +182,7 @@ export default async function CardsPage() {
     }
   }
   for (const item of budgetItems ?? []) {
-    const payrollId = payrollIdByBudgetItemId.get(item.id);
+    const payrollId = cardBudgetPayrollMap.get(item.id)?.payrollId;
     if (!payrollId) continue;
     const entry = payrollBudgetTotals.get(payrollId) ?? { amount: 0, used: 0 };
     entry.amount += item.amount;
@@ -303,7 +214,7 @@ export default async function CardsPage() {
 
   const budgetItemOptions: BudgetItemOption[] = (budgetItems ?? []).map(
     (item) => {
-      const payrollId = payrollIdByBudgetItemId.get(item.id);
+      const payrollId = cardBudgetPayrollMap.get(item.id)?.payrollId;
       const payroll = payrollId ? payrollById.get(payrollId) : undefined;
       return {
         id: item.id,
@@ -313,6 +224,15 @@ export default async function CardsPage() {
       };
     },
   );
+  const envelopeOptions = (envelopes ?? []).map((e) => ({
+    id: e.id,
+    name: e.name,
+  }));
+  const accountOptions = (accounts ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    currency: a.currency,
+  }));
 
   return (
     <div
@@ -335,12 +255,8 @@ export default async function CardsPage() {
       <CardsHero totalFormatted={money(heroTotal)} lines={heroLines} />
       <AddChargeSheet
         cards={(cards ?? []).map((c) => ({ id: c.id, name: c.name }))}
-        envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
-        accounts={(accounts ?? []).map((a) => ({
-          id: a.id,
-          name: a.name,
-          currency: a.currency,
-        }))}
+        envelopes={envelopeOptions}
+        accounts={accountOptions}
         categories={categories ?? []}
         budgetItems={budgetItemOptions}
         currencyDecimals={Object.fromEntries(
@@ -379,6 +295,17 @@ export default async function CardsPage() {
               notAllocatedFormatted={
                 coverage.none > 0 ? money(coverage.none) : null
               }
+              actions={
+                <AllocateSheet
+                  cardId={group.cardId}
+                  cutoffOn={group.cutoffOn}
+                  unallocated={unallocatedOf(group)}
+                  canMarkPaid={canMarkPaidOf(group)}
+                  envelopes={envelopeOptions}
+                  accounts={accountOptions}
+                  budgetItems={budgetItemOptions}
+                />
+              }
             />
           );
         })}
@@ -410,6 +337,17 @@ export default async function CardsPage() {
               coverage={coverage}
               notAllocatedFormatted={
                 coverage.none > 0 ? money(coverage.none) : null
+              }
+              actions={
+                <AllocateSheet
+                  cardId={group.cardId}
+                  cutoffOn={group.cutoffOn}
+                  unallocated={unallocatedOf(group)}
+                  canMarkPaid={false}
+                  envelopes={envelopeOptions}
+                  accounts={accountOptions}
+                  budgetItems={budgetItemOptions}
+                />
               }
             />
           );
