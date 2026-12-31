@@ -133,7 +133,7 @@
 - [X] T080 [P] PWA manifest (`public/manifest.json`), icons and install prompt; offline banner (`components/shell/offline-banner.tsx`) blocks saves
 - [X] T081 [P] Accessibility pass across `components/`: labels, focus order, contrast, 44 px targets
 - [ ] T082 [P] Vercel prod deploy against the prod Supabase project
-- [ ] T083 Full `tests/e2e/` run at 390 px and 1280 px (SC-004)
+- [X] T083 Full `tests/e2e/` run at 390 px and 1280 px (SC-004)
 
 ## Dependencies & Execution Order
 
