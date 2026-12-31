@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { FormSheet } from "./FormSheet";
 import { Nav } from "./Nav";
+import { OfflineBanner } from "./offline-banner";
 import { ShellCtx, useShellState } from "./ShellContext";
 import { Toast } from "./Toast";
 import type { TabKey } from "./types";
@@ -36,6 +37,7 @@ export function AppShell({
       <div style={rootStyle}>
         <Nav wide={wide} active={active} onNavigate={onNavigate} />
         <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto" }}>
+          <OfflineBanner />
           {children}
         </main>
         {toast && (

@@ -31,6 +31,43 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+const createCardSchema = z.object({
+  bankId: z.string().uuid(),
+  name: z.string().trim().min(1, "Enter a card name.").max(60),
+  // data-model.md `cards.cutoff_day`/`cards.due_offset_days` (CC-1): cutoff_day is 1-31
+  // (29-31 clamp to month end at read time, lib/engine/cards.ts), due_offset_days >= 0.
+  cutoffDay: z.number().int().min(1).max(31),
+  dueOffsetDays: z.number().int().min(0),
+});
+
+export type CreateCardInput = z.infer<typeof createCardSchema>;
+
+export async function createCard(
+  input: CreateCardInput,
+): Promise<Result<{ card: { id: string; name: string } }>> {
+  const parsed = createCardSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: parsed.error.issues[0].message };
+  }
+  const { bankId, name, cutoffDay, dueOffsetDays } = parsed.data;
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+
+  const { data, error } = await supabase
+    .from("cards")
+    .insert({
+      household_id: householdId,
+      bank_id: bankId,
+      name,
+      cutoff_day: cutoffDay,
+      due_offset_days: dueOffsetDays,
+    })
+    .select("id, name")
+    .single();
+  if (error) return { ok: false, reason: error.message };
+  return { ok: true, card: data };
+}
+
 async function envelopeAccountBalance(
   supabase: SupabaseClient,
   envelopeId: string,

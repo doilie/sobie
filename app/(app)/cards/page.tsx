@@ -2,6 +2,7 @@ import {
   AllocateSheet,
   type AllocatableOccurrence,
 } from "@/components/cards/allocate-sheet";
+import { AddCardSheet } from "@/components/cards/add-card-sheet";
 import {
   AddChargeSheet,
   type BudgetItemOption,
@@ -59,6 +60,7 @@ export default async function CardsPage() {
     { data: accounts },
     { data: categories },
     { data: cards },
+    { data: banks },
   ] = await Promise.all([
     loadStatementGroups(supabase),
     loadCardBudgetPayrollMap(supabase),
@@ -74,6 +76,7 @@ export default async function CardsPage() {
     supabase.from("accounts").select("id, name, currency"),
     supabase.from("categories").select("id, name"),
     supabase.from("cards").select("id, name"),
+    supabase.from("banks").select("id, name"),
   ]);
 
   const { data: allCharges } = await supabase
@@ -284,16 +287,21 @@ export default async function CardsPage() {
         Credit cards
       </h1>
       <CardsHero totalFormatted={money(heroTotal)} lines={heroLines} />
-      <AddChargeSheet
-        cards={(cards ?? []).map((c) => ({ id: c.id, name: c.name }))}
-        envelopes={envelopeOptions}
-        accounts={accountOptions}
-        categories={categories ?? []}
-        budgetItems={budgetItemOptions}
-        currencyDecimals={Object.fromEntries(
-          (currencies ?? []).map((c) => [c.code, c.decimals]),
-        )}
-      />
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <AddCardSheet
+          banks={(banks ?? []).map((b) => ({ id: b.id, name: b.name }))}
+        />
+        <AddChargeSheet
+          cards={(cards ?? []).map((c) => ({ id: c.id, name: c.name }))}
+          envelopes={envelopeOptions}
+          accounts={accountOptions}
+          categories={categories ?? []}
+          budgetItems={budgetItemOptions}
+          currencyDecimals={Object.fromEntries(
+            (currencies ?? []).map((c) => [c.code, c.decimals]),
+          )}
+        />
+      </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         <h2 style={{ fontSize: "15px", margin: 0 }}>Statements to pay</h2>
