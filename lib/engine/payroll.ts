@@ -39,14 +39,17 @@ export function isPayrollLocked(payroll: { movedAt?: string | null }): boolean {
   return payroll.movedAt != null;
 }
 
-// Card_bill items fund the shared card budget by account (PB-6) rather than a specific envelope,
-// so crediting the actual card_budget envelope is left to the cards feature (T060+) - here they
-// only draw down their account in the transfer netting below, same as any other item.
+// Card_bill items fund the shared card budget by account (PB-6) rather than a specific envelope.
+// cardBudgetEnvelopeIds (budget_item_id -> its card_budget envelope, created by the action
+// before calling this) lets a card_bill item get its own fill same as any other item; omitting
+// it for a given item (or the whole map, e.g. the budget page's client-side preview, which has
+// no envelope ids yet) just leaves that item out of envelopeFills, as before T065.
 export function planMoveToActual(
   income: IncomeLine[],
   items: BudgetItem[],
   leftoverEnvelopeId: string,
   leftoverAccountId: string,
+  cardBudgetEnvelopeIds: Record<string, string> = {},
 ): { envelopeFills: EnvelopeFill[]; transfers: Transfer[] } {
   const leftoverAmount = leftover(
     income.map((i) => i.amount),
@@ -64,7 +67,20 @@ export function planMoveToActual(
       envelopeId: item.targetEnvelopeId,
       accountId: item.accountId,
       amount: item.amount,
-    }));
+    }))
+    .concat(
+      items
+        .filter(
+          (item) =>
+            item.targetKind === "card_bill" &&
+            cardBudgetEnvelopeIds[item.id] !== undefined,
+        )
+        .map((item) => ({
+          envelopeId: cardBudgetEnvelopeIds[item.id],
+          accountId: item.accountId,
+          amount: item.amount,
+        })),
+    );
   if (leftoverAmount.amountMinor > 0) {
     envelopeFills.push({
       envelopeId: leftoverEnvelopeId,

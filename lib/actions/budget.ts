@@ -384,10 +384,53 @@ const moveToActualSchema = z.object({
 
 export type MoveToActualInput = z.infer<typeof moveToActualSchema>;
 
+// T065, CC-4, CC-5: a card_bill item's shared card budget needs its own envelope so a
+// paySource = 'card_budget' charge can debit it like any other envelope - one per budget item,
+// created the first time its payroll moves to actual (envelopes.budget_item_id, unique).
+async function cardBudgetEnvelopeIds(
+  supabase: SupabaseClient,
+  householdId: string,
+  cardBillItems: { id: string }[],
+): Promise<Record<string, string>> {
+  if (cardBillItems.length === 0) return {};
+  const itemIds = cardBillItems.map((i) => i.id);
+
+  const { data: existing } = await supabase
+    .from("envelopes")
+    .select("id, budget_item_id")
+    .in("budget_item_id", itemIds);
+  const ids: Record<string, string> = {};
+  for (const row of existing ?? []) ids[row.budget_item_id] = row.id;
+
+  const missingIds = itemIds.filter((id) => ids[id] === undefined);
+  if (missingIds.length === 0) return ids;
+
+  const { data: names } = await supabase
+    .from("budget_items")
+    .select("id, name")
+    .in("id", missingIds);
+  const nameById = new Map((names ?? []).map((n) => [n.id, n.name]));
+
+  const { data: created, error } = await supabase
+    .from("envelopes")
+    .insert(
+      missingIds.map((id) => ({
+        household_id: householdId,
+        name: `${nameById.get(id) ?? "Card budget"} card budget`,
+        kind: "card_budget",
+        budget_item_id: id,
+      })),
+    )
+    .select("id, budget_item_id");
+  if (error) throw new Error(error.message);
+  for (const row of created ?? []) ids[row.budget_item_id] = row.id;
+  return ids;
+}
+
 // PB-2, PB-3, PB-4, IV: fills every envelope/spendable item (and the leftover) into its own
 // account, lists any transfer still needed to get cash there, and locks the payroll's budget
-// items. card_bill items draw down their account the same way but credit no envelope of their
-// own (lib/engine/payroll.ts's planMoveToActual) - the cards feature (T060+) picks that up later.
+// items. card_bill items draw down their account the same way and now also fund their own
+// card_budget envelope (cardBudgetEnvelopeIds above).
 export async function moveToActual(
   input: MoveToActualInput,
 ): Promise<Result<{ transferChecklist: TransferRow[] }>> {
@@ -402,11 +445,22 @@ export async function moveToActual(
   if (lockReason) return { ok: false, reason: lockReason };
 
   const { income, items } = await loadPayrollBudget(supabase, payrollId);
+  let cardBudgetIds: Record<string, string>;
+  try {
+    cardBudgetIds = await cardBudgetEnvelopeIds(
+      supabase,
+      householdId,
+      items.filter((i) => i.targetKind === "card_bill"),
+    );
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message };
+  }
   const plan = planMoveToActual(
     income,
     items,
     leftoverEnvelopeId,
     leftoverAccountId,
+    cardBudgetIds,
   );
   const totalIncome = income.reduce((sum, i) => sum + i.amount.amountMinor, 0);
   const totalItems = items.reduce((sum, i) => sum + i.amount.amountMinor, 0);
