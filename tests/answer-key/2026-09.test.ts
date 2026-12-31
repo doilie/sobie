@@ -50,3 +50,30 @@ describe("2026-09 answer key (SC-001)", () => {
     },
   );
 });
+
+// CC-7, CC-9: the real spreadsheet tracked card spending manually (one "CC Expenses" envelope
+// per category, credited into "For CC Payment" by hand) rather than through this app's
+// card_charges/statements model - it has no cutoff day, pay source or installment data to
+// replay through expandChargeOccurrences/allocate/planMarkPaid. What *is* checked against the
+// real answer key is the ledger-level invariant those engine functions exist to preserve: every
+// card envelope's balance, including "For CC Payment" itself, is exactly its booked
+// transactions - already proven generically above, called out here by name since it's this
+// feature's one touchpoint with the answer key.
+describe("2026-09 answer key - card envelopes (CC-7, CC-9)", () => {
+  it("For CC Payment matches its expected balance", () => {
+    const key = envelopeKey("CC Adjustments and Payments", "For CC Payment");
+    expect(envelopeBalance(key, transactions, rates).amountMinor).toBe(
+      expectedEnvelopeBalances[key],
+    );
+  });
+
+  it.each(fixture.envelopes.filter(({ group }) => group === "CC Expenses"))(
+    "CC Expenses::$envelope matches its expected balance",
+    ({ envelope }) => {
+      const key = envelopeKey("CC Expenses", envelope);
+      expect(envelopeBalance(key, transactions, rates).amountMinor).toBe(
+        expectedEnvelopeBalances[key],
+      );
+    },
+  );
+});
