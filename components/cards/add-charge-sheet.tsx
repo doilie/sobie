@@ -318,7 +318,31 @@ export function AddChargeSheet({
     monthsText: "2",
   });
 
+  // The lists below can go from empty to populated without this component remounting
+  // (e.g. creating the household's first card, then opening this sheet right after a
+  // router.refresh()) - useRef's initializer only runs once, so re-validate against the
+  // current props on every open rather than trusting a value baked in at mount time.
+  function syncDefaults() {
+    const f = formRef.current;
+    formRef.current = {
+      ...f,
+      cardId: cards.some((c) => c.id === f.cardId)
+        ? f.cardId
+        : (cards[0]?.id ?? ""),
+      envelopeId: envelopes.some((e) => e.id === f.envelopeId)
+        ? f.envelopeId
+        : (envelopes[0]?.id ?? ""),
+      accountId: accounts.some((a) => a.id === f.accountId)
+        ? f.accountId
+        : (accounts[0]?.id ?? ""),
+      budgetItemId: budgetItems.some((b) => b.id === f.budgetItemId)
+        ? f.budgetItemId
+        : (budgetItems[0]?.id ?? ""),
+    };
+  }
+
   function openForm(error?: string) {
+    syncDefaults();
     openSheet({
       title: "Add card charge",
       error,

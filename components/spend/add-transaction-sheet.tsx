@@ -188,7 +188,24 @@ export function AddTransactionSheet({
     description: "",
   });
 
+  // Same staleness risk as add-charge-sheet.tsx's syncDefaults: useRef's initializer runs
+  // once at mount, so re-validate envelope/account defaults against current props on every
+  // open rather than trusting a value baked in before this household had any.
+  function syncDefaults() {
+    const f = formRef.current;
+    formRef.current = {
+      ...f,
+      envelopeId: envelopes.some((e) => e.id === f.envelopeId)
+        ? f.envelopeId
+        : (envelopes[0]?.id ?? ""),
+      accountId: accounts.some((a) => a.id === f.accountId)
+        ? f.accountId
+        : (accounts[0]?.id ?? ""),
+    };
+  }
+
   function openForm(mode: Mode, error?: string) {
+    syncDefaults();
     formRef.current = { ...formRef.current, mode };
     openSheet({
       title: mode === "spend" ? "Log spending" : "Add money",

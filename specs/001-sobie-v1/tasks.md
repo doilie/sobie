@@ -135,7 +135,8 @@
 - [ ] T082 [P] Vercel prod deploy against the prod Supabase project
 - [X] T083 Full `tests/e2e/` run at 390 px and 1280 px (SC-004)
 - [X] T084 [US4] Add a UI/action to create a credit card (`lib/actions/cards.ts` `createCard`, a card-creation sheet under `components/cards/`): T060-T069 built charge-logging/allocation/payment assuming a card already exists, but nothing lets a user create one — the only way `cards` rows exist today is a direct DB insert in test scripts (CC-1)
-- [ ] T085 Manually verify T084 (credit card creation) on staging (https://sobie-git-staging-doilie.vercel.app) once `update-staging.yml` has run against this PR's merge, before T082's prod deploy
+- [X] T085 Manually verify T084 (credit card creation) on staging (https://sobie-git-staging-doilie.vercel.app) once `update-staging.yml` has run against this PR's merge, before T082's prod deploy
+- [X] T086 Fix stale form defaults in `components/cards/add-charge-sheet.tsx` and `components/spend/add-transaction-sheet.tsx`: `useRef`'s initializer only runs once at mount, so a card/envelope/account created after the sheet first mounted with an empty list was never written into `formRef.current` even though its `<select>` visually showed it as selected — found via T085 staging test `charge-1` (create a card, then immediately log a charge to it, fails with "Enter a card and a positive amount."); fixed by re-syncing list-dependent defaults against current props on every form open (CC-1, SP-5, SP-6)
 
 ## Dependencies & Execution Order
 
