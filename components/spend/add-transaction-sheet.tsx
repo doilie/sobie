@@ -8,12 +8,16 @@ import {
   primaryButtonStyle,
   secondaryButtonStyle,
 } from "@/components/money/styles";
+import { Combobox } from "@/components/shared/combobox";
 import { useShell } from "@/components/shell/ShellContext";
+import { createCategory } from "@/lib/actions/categories";
 import {
   addMoney,
   logSpend,
   undoTransaction,
 } from "@/lib/actions/transactions";
+
+const NO_CATEGORY = { id: "", name: "No category" };
 
 export type SpendableEnvelopeOption = { id: string; name: string };
 export type AccountOption = { id: string; name: string; currency: string };
@@ -42,6 +46,7 @@ function Fields({
   accounts,
   categories,
   onModeChange,
+  onCreateCategory,
 }: {
   initial: FormState;
   formRef: MutableRefObject<FormState>;
@@ -49,6 +54,7 @@ function Fields({
   accounts: AccountOption[];
   categories: CategoryOption[];
   onModeChange: (mode: Mode) => void;
+  onCreateCategory: (name: string) => void;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
@@ -74,35 +80,23 @@ function Fields({
       </div>
       <label style={labelStyle}>
         Envelope
-        <select
-          style={inputStyle}
-          defaultValue={initial.envelopeId}
-          onChange={(e) => {
-            formRef.current.envelopeId = e.target.value;
+        <Combobox
+          options={envelopes}
+          value={initial.envelopeId}
+          onChange={(id) => {
+            formRef.current.envelopeId = id;
           }}
-        >
-          {envelopes.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label style={labelStyle}>
         Account
-        <select
-          style={inputStyle}
-          defaultValue={initial.accountId}
-          onChange={(e) => {
-            formRef.current.accountId = e.target.value;
+        <Combobox
+          options={accounts}
+          value={initial.accountId}
+          onChange={(id) => {
+            formRef.current.accountId = id;
           }}
-        >
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label style={labelStyle}>
         Amount
@@ -133,20 +127,15 @@ function Fields({
       {initial.mode === "spend" && (
         <label style={labelStyle}>
           Category
-          <select
-            style={inputStyle}
-            defaultValue={initial.categoryId}
-            onChange={(e) => {
-              formRef.current.categoryId = e.target.value;
+          <Combobox
+            options={[NO_CATEGORY, ...categories]}
+            value={initial.categoryId}
+            onChange={(id) => {
+              formRef.current.categoryId = id;
             }}
-          >
-            <option value="">No category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            onCreate={onCreateCategory}
+            createLabel={(text) => `Create "${text}"`}
+          />
         </label>
       )}
       <label style={labelStyle}>
@@ -178,6 +167,10 @@ export function AddTransactionSheet({
 }) {
   const { showToast, openSheet, closeSheet } = useShell();
   const router = useRouter();
+  // A ref, not state: a newly created category must be visible to the very next openForm()
+  // call inside the same handler that creates it, which a state setter can't guarantee given
+  // React's batching - openForm() always reads the current list from here.
+  const categoriesRef = useRef<CategoryOption[]>(categories);
   const formRef = useRef<FormState>({
     mode: "spend",
     envelopeId: envelopes[0]?.id ?? "",
@@ -188,7 +181,24 @@ export function AddTransactionSheet({
     description: "",
   });
 
+  // Same staleness risk as add-charge-sheet.tsx's syncDefaults: useRef's initializer runs
+  // once at mount, so re-validate envelope/account defaults against current props on every
+  // open rather than trusting a value baked in before this household had any.
+  function syncDefaults() {
+    const f = formRef.current;
+    formRef.current = {
+      ...f,
+      envelopeId: envelopes.some((e) => e.id === f.envelopeId)
+        ? f.envelopeId
+        : (envelopes[0]?.id ?? ""),
+      accountId: accounts.some((a) => a.id === f.accountId)
+        ? f.accountId
+        : (accounts[0]?.id ?? ""),
+    };
+  }
+
   function openForm(mode: Mode, error?: string) {
+    syncDefaults();
     formRef.current = { ...formRef.current, mode };
     openSheet({
       title: mode === "spend" ? "Log spending" : "Add money",
@@ -201,11 +211,25 @@ export function AddTransactionSheet({
           formRef={formRef}
           envelopes={envelopes}
           accounts={accounts}
-          categories={categories}
+          categories={categoriesRef.current}
           onModeChange={(next) => openForm(next)}
+          onCreateCategory={(name) => void handleCreateCategory(name)}
         />
       ),
     });
+  }
+
+  async function handleCreateCategory(name: string) {
+    const result = await createCategory({ name });
+    if (!result.ok) {
+      openForm(formRef.current.mode, result.reason);
+      return;
+    }
+    if (!categoriesRef.current.some((c) => c.id === result.category.id)) {
+      categoriesRef.current = [...categoriesRef.current, result.category];
+    }
+    formRef.current.categoryId = result.category.id;
+    openForm(formRef.current.mode);
   }
 
   async function handleSave() {

@@ -38,6 +38,7 @@ Money fields in inputs/outputs are minor units (`amountMinor: number`) plus a `c
 
 | Action | Input | Output | Refusals | Rule IDs |
 | --- | --- | --- | --- | --- |
+| `createCard` | `{ bankId, name, cutoffDay, dueOffsetDays }` | `{ ok, card }` | — | CC-1 |
 | `addCardCharge` | `{ cardId, chargedOn, amountMinor, description, categoryId?, paySource, sourceEnvelopeId?, budgetItemId?, installments?, repeatMonthly? }` (`budgetItemId` required when `paySource === 'card_budget'`) | `{ ok, chargeId }` | `paySource: 'card_budget'` against a moved (in-the-bank) budget with insufficient remaining | CC-1..5 |
 | `allocateCharge` | `{ chargeId, occurrenceIndex, paySource, sourceEnvelopeId? or budgetItemId? }` | `{ ok }` | insufficient balance at source | CC-7 |
 | `undoAllocateCharge` | `{ chargeId, occurrenceIndex }` | `{ ok }` | window expired | CC-7, IV |
@@ -52,6 +53,12 @@ Money fields in inputs/outputs are minor units (`amountMinor: number`) plus a `c
 | `requestImport` | `{ file: File }` (parsed client-side first; this posts normalised rows) | `{ ok, imported: number }` | never runs automatically — only ever user-initiated | AC-4 |
 | `deleteAccount` | `{ confirm: true }` | `{ ok, deletedAt }` | — | AC-5, IV |
 | `cancelDelete` *(implicit — any sign-in within 30 days calls this)* | `{}` | `{ ok, restored: true }` | grace period expired (>30 days) | AC-5 |
+
+## Categories (cross-cutting)
+
+| Action | Input | Output | Refusals | Rule IDs |
+| --- | --- | --- | --- | --- |
+| `createCategory` | `{ name, icon? }` | `{ ok, category }` (returns the existing category, not a duplicate, when `name` already matches one without regard to case or surrounding spaces) | — | UX-2 |
 
 ## Shared conventions
 
