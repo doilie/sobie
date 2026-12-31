@@ -5,6 +5,7 @@ import { useRef, type MutableRefObject } from "react";
 import { cardStyle, inputStyle, labelStyle } from "@/components/money/styles";
 import { useShell } from "@/components/shell/ShellContext";
 import { updateProfile } from "@/lib/actions/account";
+import { DeleteAccountSheet } from "./delete-account-sheet";
 import { ImportSheet } from "./import-sheet";
 
 type ProfileForm = { displayName: string; timeZone: string };
@@ -178,6 +179,7 @@ export function AccountSettings({
         Export my data
       </a>
       <ImportSheet />
+      <DeleteAccountSheet />
     </div>
   );
 }
