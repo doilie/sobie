@@ -80,35 +80,23 @@ function Fields({
       </div>
       <label style={labelStyle}>
         Envelope
-        <select
-          style={inputStyle}
-          defaultValue={initial.envelopeId}
-          onChange={(e) => {
-            formRef.current.envelopeId = e.target.value;
+        <Combobox
+          options={envelopes}
+          value={initial.envelopeId}
+          onChange={(id) => {
+            formRef.current.envelopeId = id;
           }}
-        >
-          {envelopes.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label style={labelStyle}>
         Account
-        <select
-          style={inputStyle}
-          defaultValue={initial.accountId}
-          onChange={(e) => {
-            formRef.current.accountId = e.target.value;
+        <Combobox
+          options={accounts}
+          value={initial.accountId}
+          onChange={(id) => {
+            formRef.current.accountId = id;
           }}
-        >
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label style={labelStyle}>
         Amount

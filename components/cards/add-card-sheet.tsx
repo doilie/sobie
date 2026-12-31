@@ -7,6 +7,7 @@ import {
   labelStyle,
   primaryButtonStyle,
 } from "@/components/money/styles";
+import { Combobox } from "@/components/shared/combobox";
 import { useShell } from "@/components/shell/ShellContext";
 import { createCard, type CreateCardInput } from "@/lib/actions/cards";
 
@@ -43,19 +44,13 @@ function Fields({
       </label>
       <label style={labelStyle}>
         Bank
-        <select
-          style={inputStyle}
-          defaultValue={initial.bankId}
-          onChange={(e) => {
-            formRef.current.bankId = e.target.value;
+        <Combobox
+          options={banks}
+          value={initial.bankId}
+          onChange={(id) => {
+            formRef.current.bankId = id;
           }}
-        >
-          {banks.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <label style={labelStyle}>
         Cut-off day
