@@ -169,3 +169,35 @@ export async function requestImport(
     skipped: [...skipped].sort(),
   };
 }
+
+type AccountResult = { ok: true } | { ok: false; reason: string };
+
+// AC-5: hides the household at once - deleted_at is purely an app-level marker (RLS doesn't
+// gate on it; only purge_deleted_households(), scheduled via the 20261231090000 migration,
+// acts on it, once 30 days have passed). The caller signs the owner out immediately after this
+// succeeds, since staying on an authenticated page the household is nominally "deleted" from
+// would contradict "at once".
+export async function deleteAccount(): Promise<AccountResult> {
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+  const { error } = await supabase
+    .from("households")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", householdId);
+  if (error) return { ok: false, reason: error.message };
+  return { ok: true };
+}
+
+// AC-5: "signing in during that time cancels the delete" is driven from app/auth/callback -
+// this is the plain clear-the-marker half of that, also reusable as an instant undo right after
+// deleteAccount if a caller wants one.
+export async function cancelDelete(): Promise<AccountResult> {
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+  const { error } = await supabase
+    .from("households")
+    .update({ deleted_at: null })
+    .eq("id", householdId);
+  if (error) return { ok: false, reason: error.message };
+  return { ok: true };
+}
