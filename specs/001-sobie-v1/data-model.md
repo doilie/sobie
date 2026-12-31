@@ -12,7 +12,7 @@
 | envelope_groups | `name`, `sort` | Funds tabs such as Savings, Travel |
 | envelopes | `group_id`, `name`, `kind` (`spendable`, `fund`, `cc_payment`, `card_budget`), `starts_on`, `rolls_into_envelope_id`, `rolls_into_account_id` | Pending until `starts_on` (SP-2) |
 | transactions | `occurred_at`, `envelope_id`, `account_id`, `amount`, `currency`, `kind`, `description`, `category_id`, `link_id` | The ledger; positive in, negative out; `link_id` pairs both sides of a move; locked after one month (constitution III) |
-| categories | `name`, `icon` | |
+| categories | `name`, `icon` | Created in Settings or on the fly while logging a transaction/charge (UX-2) |
 | payrolls | `pay_date`, `moved_at`, `leftover_envelope_id` | Locked when `moved_at` is set (PB-4) |
 | budget_sections | `payroll_id`, `name`, `sort`, `color` | (PB-1) |
 | budget_items | `section_id`, `name`, `amount`, `target_kind` (`envelope`, `card_bill`, `spendable`), `target_envelope_id`, `account_id` | Card-bill items form the payroll's card budget (PB-6) |
@@ -38,6 +38,7 @@ Enforced by Zod at the server-action boundary (`contracts/server-actions.md`) an
 | `cards` | `cutoff_day` is an integer 1–31 (29–31 clamp to month end at read time, not stored differently — CC-1); `due_offset_days` ≥ 0 | CC-1 |
 | `card_charges` | `installments` ≥ 1 when set; `installments` and `repeat_monthly` are mutually exclusive; `pay_source` ∈ `{envelope, card_budget, outside, unallocated}`; `pay_source = 'card_budget'` requires `budget_item_id` | CC-2, CC-3, CC-4 |
 | `charge_allocations` | `occurrence_index` ≥ 0 and < the parent charge's expanded occurrence count | CC-7 |
+| `categories` | `name` required, max 60 chars; unique per household compared without regard to case or surrounding spaces — creating with a name that already matches returns the existing row instead of a duplicate | UX-2 |
 | `statement_payments` | one row per `(card_id, cutoff_on)`; cannot be created while any occurrence on that statement is `unallocated` | CC-8, CC-9 |
 | all tables | `household_id` is immutable after insert (no cross-household re-parenting); every row's `household_id` must equal `current_household()` (RLS, not just a check constraint) | VIII |
 

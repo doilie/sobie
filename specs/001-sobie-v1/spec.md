@@ -85,6 +85,7 @@ As the owner, I record card charges (one time, monthly, installments, or Decide 
 1. **Given** Miles+ cuts off on the 18th, **When** I add a charge on Dec 20, **Then** it lands on the Jan 18 statement (CC-1).
 2. **Given** a ₱15,000 phone in 6 installments bought Dec 1, **When** statements build, **Then** ₱2,500 bills on Dec 18, Jan 18 … May 18 (CC-2).
 3. **Given** a statement with ₱2,500 not allocated, **When** I view it, **Then** Mark as paid is blocked and shows Allocate first (CC-8).
+4. **Given** no cards exist yet, **When** I add a card with a name, bank, cut-off day and due days, **Then** it appears in Cards and I can log a charge to it; with no bank yet, adding a card instead tells me to add one first (CC-1).
 
 ---
 
@@ -109,6 +110,8 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 - Editing or deleting a transaction more than one month past its date is refused (constitution III).
 - Deleting a currency that is the base or still used by an account is refused (EN-4).
 - Offline: screens say the app is offline and block saves.
+- A dropdown for picking an existing item (card, envelope, account, category, bank, budget item) with no text typed shows every option; typed text that matches nothing shows no options (UX-1).
+- Typing a category name that already exists, compared without regard to case or surrounding spaces, picks the existing category instead of creating a duplicate (UX-2).
 
 ## Requirements *(mandatory)*
 
@@ -174,6 +177,13 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 | AC-4 | Import from the spreadsheet is optional and never runs by itself. | A new account starts empty. |
 | AC-5 | Deleting the account, after a confirm, hides the household at once and removes all its data after a 30-day grace period; signing in during that time cancels the delete. | Signing in on day 10 restores everything; signing in after day 30 starts fresh. |
 
+#### Interaction
+
+| ID | Rule | Acceptance check |
+| --- | --- | --- |
+| UX-1 | Every dropdown for picking an existing item (card, envelope, account, category, bank, budget item) lets you type to filter its options instead of only choosing from the full list. | Typing "mil" in the Card field on Add card charge narrows the list to Miles+. |
+| UX-2 | The category field lets you type a name that doesn't exist yet and create it when you save, instead of requiring it to exist first. | Typing "Groceries" when no such category exists offers to create it; saving the transaction creates it once and tags the transaction with it. |
+
 ### Key Entities
 
 - **Household**: owns every record; one per Google user in v1.
@@ -184,6 +194,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 - **Budget item**: belongs to a payroll section; targets an envelope, a card bill (card budget) or a spendable.
 - **Credit card**: cut-off day and due offset.
 - **Statement**: one per card per cut-off; billed or building up.
+- **Category**: a name and icon tagged on a transaction or card charge; created from a category field on the fly (UX-2).
 - **Ledger transaction**: integer minor units, UTC timestamp, envelope + account or card charge, optional statement, archived after one month.
 
 ## UI
