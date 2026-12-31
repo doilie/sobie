@@ -141,6 +141,11 @@
 - [X] T088 [P] `createCategory` action in `lib/actions/categories.ts` per `contracts/server-actions.md``createCategory` and `data-model.md``categories.name` (unique per household, case/space-insensitive — UX-2) — done when calling it twice with the same name (any case/spacing) returns the same category both times
 - [X] T089 Replace the Category `<select>` in `components/spend/add-transaction-sheet.tsx` and `components/cards/add-charge-sheet.tsx` with the T087 combobox, offering "Create “X”" for a typed name with no match and calling T088's `createCategory` before save to resolve its id (UX-2) — done when saving with a brand-new category name creates it once and tags the transaction/charge with it
 - [X] T090 Replace the remaining item-picker `<select>`s (Card and Envelope/Account in `add-charge-sheet.tsx`, Envelope/Account in `add-transaction-sheet.tsx`, Bank in `add-card-sheet.tsx`, Budget item in `add-charge-sheet.tsx`/`allocate-sheet.tsx`) with the T087 combobox (UX-1) — done when typing in each narrows its options and Playwright confirms selection still writes the right id on save
+
+## Phase 9: Gaps found after the initial plan
+
+Everything from here on was found after Phase 8 shipped, not planned up front: closing the SC-002 automated-test gap, fixing a stale redirect, and a run of UI gaps (missing paths to add a currency, seed a fund envelope, move between envelopes, and the Settings/Setup guide naming/duplication the last few surfaced) found by actually using the app and reading manual staging test-plan notes. Each task below cites the rule ID(s) it closes or fixes.
+
 - [X] T091 Fix `app/auth/callback/route.ts`'s post-login redirect: a returning user (at least one bank already set up) was still sent to `/money`, a leftover from before Spend existed — extract the decision into `lib/auth/post-login-redirect.ts` (`decidePostLoginRedirect`), tested in `tests/post-login-redirect.test.ts`, and send them to `/spend` instead, matching spec.md's "Spend is the app's home screen" (AC-1)
 - [X] T092 Close the SC-002 gap for SP-5/SP-6: a reusable seeded-household Playwright helper (`tests/e2e/helpers/household.ts`, factored out of `tests/e2e/sign-in.spec.ts`'s admin-API magic-link pattern) and `tests/e2e/spend.spec.ts` covering `logSpend` (debits the chosen envelope and account) and `addMoney` (credits both) — done when both pass against a seeded household and the helper is reused by T093-T096
 - [X] T093 Close the SC-002 gap for PB-5: `tests/e2e/budget.spec.ts` covering `changePayrollDate` — done when changing a payroll's date is confirmed via the UI/DB to shift its availability window
@@ -151,6 +156,7 @@
 - [X] T098 Fix the missing path to seed a fund envelope: `addMoney` (SP-6) is envelope-kind-agnostic, but `app/(app)/spend/page.tsx` only ever hands `AddTransactionSheet` its spendable envelopes, so a fund envelope (e.g. Emergency) could never receive a first balance; widen the "Add money" tab in `components/spend/add-transaction-sheet.tsx` to list every envelope (reusing the page's existing `allEnvelopes` query), keeping the "Spend" tab spendable-only, with a Playwright test confirming money lands in a fund envelope with no payroll set up (EN-1, SP-6)
 - [X] T099 Build the Money screen's "move between envelopes" action (EN-2): spec.md's UI table has called for it since the start, and `moveBetweenEnvelopes` (T033) has existed since then too, but nothing in `components/money/` ever called it; add `components/money/MoveMoneySheet.tsx` wired into `app/(app)/money/page.tsx`, with a Playwright test covering a successful move and the insufficient-balance refusal
 - [X] T100 Add an "Add money" action to the Money screen itself (EN-1, SP-6): T098 fixed `addMoney` reaching fund envelopes, but the only place to call it is still Spend's Add transaction sheet, a detour from the screen that actually shows fund envelopes; add `components/money/AddMoneySheet.tsx` (envelope/account/amount, reusing `addMoney`) next to T099's Move money button in `app/(app)/money/page.tsx`, with a Playwright test confirming it credits the chosen envelope and account
+- [X] T101 Merge Settings into Setup, renamed "Setup": move the two preference fields (low daily threshold, streak target — `lib/actions/settings.ts` `updateSettings`) from `components/settings/GeneralSettings.tsx` into `components/setup/SetupGuide.tsx`; upgrade its Currencies section to support edit/delete (reusing `lib/actions/currencies.ts` `upsertCurrency`/`deleteCurrency`, matching `components/settings/CurrenciesSettings.tsx`'s now-redundant sheet), so it's feature-complete and the separate `/more/settings` and `/more/settings/currencies` routes, `components/settings/`, and the More-menu's "Settings" entry can all be deleted; rename the screen itself from "Setup" (guide wording dropped) in both the More-menu label and the page's own heading; update spec.md's UI table (More row) to drop "Settings" from Holds
 
 ## Dependencies & Execution Order
 
@@ -161,9 +167,10 @@
 - **US4 (Phase 6)**: depends on US1 (envelopes/For CC Payment) and US3 (`budget_items` for the card budget, PB-6).
 - **US5 (Phase 7)**: depends on Foundational (auth) + US1 (ledger, for export); independent of US2–US4.
 - **Polish (Phase 8)**: depends on whichever stories are in scope for the release.
+- **Gaps found after the initial plan (Phase 9)**: depends on whichever of US1–US5/Polish each task fixes or extends; tasks within the phase are otherwise independent of each other unless noted.
 
 ```
-Setup → Foundational → US1 → { US2, US3 } → US4 → US5 → Polish
+Setup → Foundational → US1 → { US2, US3 } → US4 → US5 → Polish → Gaps found after the initial plan
 ```
 
 ## Parallel Example: User Story 1

@@ -4,9 +4,8 @@ import { InstallPrompt } from "@/components/shell/install-prompt";
 
 const LINKS = [
   { href: "/more/account", label: "Account" },
-  { href: "/more/settings", label: "Settings" },
   { href: "/more/history", label: "History" },
-  { href: "/more/setup", label: "Setup guide" },
+  { href: "/more/setup", label: "Setup" },
 ];
 
 export default function MorePage() {
