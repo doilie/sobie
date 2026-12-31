@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useRef, type MutableRefObject } from "react";
 import {
-  inputStyle,
   labelStyle,
   primaryButtonStyle,
   secondaryButtonStyle,
 } from "@/components/money/styles";
+import { Combobox } from "@/components/shared/combobox";
 import { useShell } from "@/components/shell/ShellContext";
 import {
   allocateCharge,
@@ -116,84 +116,63 @@ function Rows({
               <div style={{ display: "flex", gap: "8px" }}>
                 <label style={{ ...labelStyle, flex: 1 }}>
                   Envelope
-                  <select
-                    style={inputStyle}
-                    defaultValue={row.envelopeId}
-                    onChange={(e) => {
+                  <Combobox
+                    options={envelopes}
+                    value={row.envelopeId}
+                    onChange={(id) => {
                       formRef.current[key] = {
                         ...formRef.current[key],
-                        envelopeId: e.target.value,
+                        envelopeId: id,
                       };
                     }}
-                  >
-                    {envelopes.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
                 <label style={{ ...labelStyle, flex: 1 }}>
                   Account
-                  <select
-                    style={inputStyle}
-                    defaultValue={row.accountId}
-                    onChange={(e) => {
+                  <Combobox
+                    options={accounts}
+                    value={row.accountId}
+                    onChange={(id) => {
                       formRef.current[key] = {
                         ...formRef.current[key],
-                        accountId: e.target.value,
+                        accountId: id,
                       };
                     }}
-                  >
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </label>
               </div>
             )}
             {row.paySource === "card_budget" && (
               <label style={labelStyle}>
                 Card budget
-                <select
-                  style={inputStyle}
-                  defaultValue={row.budgetItemId}
-                  onChange={(e) => {
+                <Combobox
+                  options={budgetItems.map((b) => ({
+                    id: b.id,
+                    name: b.label,
+                  }))}
+                  value={row.budgetItemId}
+                  onChange={(id) => {
                     formRef.current[key] = {
                       ...formRef.current[key],
-                      budgetItemId: e.target.value,
+                      budgetItemId: id,
                     };
                   }}
-                >
-                  {budgetItems.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.label}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
             )}
             {row.paySource === "outside" && (
               <label style={labelStyle}>
                 Account
-                <select
-                  style={inputStyle}
-                  defaultValue={row.accountId}
-                  onChange={(e) => {
+                <Combobox
+                  options={accounts}
+                  value={row.accountId}
+                  onChange={(id) => {
                     formRef.current[key] = {
                       ...formRef.current[key],
-                      accountId: e.target.value,
+                      accountId: id,
                     };
                   }}
-                >
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
             )}
           </div>
