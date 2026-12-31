@@ -50,10 +50,10 @@
 - [X] T030 [US1] Currencies settings in `app/(app)/more/settings/currencies/page.tsx` and `lib/actions/currencies.ts` (`deleteCurrency`): rate and `data-model.md``currencies.decimals`; refuse deleting the base currency or one referenced by any `accounts.currency` (EN-3, EN-4)
 - [X] T031 [US1] Accounts view (`app/(app)/money/page.tsx`, accounts tab) and `lib/actions/accounts.ts` (`createAccount`) grouped by bank with totals by `data-model.md``accounts.liquidity` (EN-5)
 - [X] T032 [US1] Funds view (`app/(app)/money/page.tsx`, funds tab) by `data-model.md``envelope_groups.name`/`sort`, showing each envelope's per-account amounts from `envelopes.kind` (EN-1)
-- [ ] T033 [US1] `moveBetweenEnvelopes` action in `lib/actions/envelopes.ts`, writing the paired transfer via `data-model.md``transactions.link_id`, keeping each account's total unchanged (EN-2)
-- [ ] T034 [US1] Setup guide (`app/(app)/more/setup/page.tsx`) for a new household: banks → accounts → envelopes (`data-model.md``envelopes.starts_on` for a pending envelope) → spendable → card
-- [ ] T035 [US1] Owner-run anonymising extractor script (`scripts/extract-answer-key.ts`) that turns September 2026 into `tests/answer-key/2026-09.json` — done when the owner confirms the fixture holds no names
-- [ ] T036 [US1] Answer-key replay test in `tests/answer-key/2026-09.test.ts` for account and envelope balances via `lib/engine/ledger.ts` — done when it passes to the centavo (SC-001)
+- [X] T033 [US1] `moveBetweenEnvelopes` action in `lib/actions/envelopes.ts`, writing the paired transfer via `data-model.md``transactions.link_id`, keeping each account's total unchanged (EN-2)
+- [X] T034 [US1] Setup guide (`app/(app)/more/setup/page.tsx`) for a new household: banks → accounts → envelopes (`data-model.md``envelopes.starts_on` for a pending envelope) → spendable (card step deferred to US4/T060, once the `cards` table exists)
+- [X] T035 [US1] Owner-run anonymising extractor script (`scripts/extract-answer-key.ts`) that turns September 2026 into `tests/answer-key/2026-09.json` — done when the owner confirms the fixture holds no names
+- [X] T036 [US1] Answer-key replay test in `tests/answer-key/2026-09.test.ts` for account and envelope balances via `lib/engine/ledger.ts` — done when it passes to the centavo (SC-001)
 
 **Checkpoint**: Money tab is fully functional and independently testable against the answer key.
 
@@ -65,13 +65,13 @@
 
 **Independent Test**: With spendable envelopes set up, log spending and adding money, check the per-day figure and mood, then run a rollover and confirm the carried-over amounts.
 
-- [ ] T040 [US2] Write failing tests in `tests/engine/periods.test.ts` for spending periods with the 15-day month-end split (SP-3), then implement `lib/engine/periods.ts` (`buildSpendingPeriods`, `currentPeriod` per `contracts/engine-api.md`)
-- [ ] T041 [US2] Write failing tests in `tests/engine/periods.test.ts` for per-day allowance, `data-model.md``envelopes.starts_on` pending exclusion, and mood (SP-1, SP-2, SP-7), then implement `perDayAllowance`/`isEnvelopePending`/`mood` in `lib/engine/periods.ts`
-- [ ] T042 [US2] Spend screen (`app/(app)/spend/page.tsx`) hero, projection chart and envelope tiles in `components/spend/`
-- [ ] T043 [US2] Add-transaction form (`components/spend/add-transaction-sheet.tsx`) calling `lib/actions/transactions.ts` (`logSpend`, `addMoney`, `undoTransaction`), writing `data-model.md``transactions.amount`/`occurred_at`/`description`/`category_id` (SP-5, SP-6)
-- [ ] T044 [US2] Rollover confirm screen (`components/spend/rollover-sheet.tsx`) and `lib/engine/rollover.ts` (`planRollover`, `applyRollover`), honoring `data-model.md``envelopes.rolls_into_envelope_id`/`rolls_into_account_id`, wired to `lib/actions/rollover.ts` (`previewRollover`, `confirmRollover`) (SP-3, SP-4)
-- [ ] T045 [US2] Recent spending by day (`components/spend/recent-spending.tsx`) and History screen (`app/(app)/more/history/page.tsx`)
-- [ ] T046 [US2] Settings screen (`app/(app)/more/settings/page.tsx`) editing `data-model.md``settings.low_daily_threshold`/`streak_target` (SP-7) — done when changing the threshold updates the Spend mood live
+- [X] T040 [US2] Write failing tests in `tests/engine/periods.test.ts` for spending periods with the 15-day month-end split (SP-3), then implement `lib/engine/periods.ts` (`buildSpendingPeriods`, `currentPeriod` per `contracts/engine-api.md`)
+- [X] T041 [US2] Write failing tests in `tests/engine/periods.test.ts` for per-day allowance, `data-model.md``envelopes.starts_on` pending exclusion, and mood (SP-1, SP-2, SP-7), then implement `perDayAllowance`/`isEnvelopePending`/`mood` in `lib/engine/periods.ts`
+- [X] T042 [US2] Spend screen (`app/(app)/spend/page.tsx`) hero, projection chart and envelope tiles in `components/spend/`
+- [X] T043 [US2] Add-transaction form (`components/spend/add-transaction-sheet.tsx`) calling `lib/actions/transactions.ts` (`logSpend`, `addMoney`, `undoTransaction`), writing `data-model.md``transactions.amount`/`occurred_at`/`description`/`category_id` (SP-5, SP-6)
+- [X] T044 [US2] Rollover confirm screen (`components/spend/rollover-sheet.tsx`) and `lib/engine/rollover.ts` (`planRollover`, `applyRollover`), honoring `data-model.md``envelopes.rolls_into_envelope_id`/`rolls_into_account_id`, wired to `lib/actions/rollover.ts` (`previewRollover`, `confirmRollover`) (SP-3, SP-4)
+- [X] T045 [US2] Recent spending by day (`components/spend/recent-spending.tsx`) and History screen (`app/(app)/more/history/page.tsx`)
+- [X] T046 [US2] Settings screen (`app/(app)/more/settings/page.tsx`) editing `data-model.md``settings.low_daily_threshold`/`streak_target` (SP-7) — done when changing the threshold updates the Spend mood live
 
 **Checkpoint**: Spend is usable end-to-end; US1 still works independently.
 
@@ -83,10 +83,10 @@
 
 **Independent Test**: Budget a payroll, move it to actual, verify envelope balances and the transfer list, then try to edit a locked item.
 
-- [ ] T050 [US3] Migrations in `supabase/migrations/` for `payrolls` (`pay_date`, `moved_at`, `leftover_envelope_id`), `budget_sections` (`payroll_id`, `name`, `sort`, `color`), `budget_items` (`section_id`, `name`, `amount`, `target_kind`, `target_envelope_id`, `account_id`), `transfers` (`payroll_id`, `from_account_id`, `to_account_id`, `amount`, `done_at`), with a trigger refusing `UPDATE`/`DELETE` on `budget_items` once the parent `payrolls.moved_at` is set (PB-4, constitution VI)
-- [ ] T051 [US3] Write failing tests in `tests/engine/payroll.test.ts` for leftover and move-to-actual writes and the transfer list (PB-2, PB-3), then implement `lib/engine/payroll.ts` (`leftover`, `isPayrollLocked`, `planMoveToActual`, `cardCoverageWindow` per `contracts/engine-api.md`)
-- [ ] T052 [US3] Budget screen (`app/(app)/budget/page.tsx`): payroll switcher, `data-model.md``budget_sections.sort`/`color` reorder, item form editing `budget_items.amount`/`target_kind`, via `lib/actions/budget.ts` (`upsertBudgetItem`, `reorderSections`, `changePayrollDate`) (PB-1, PB-5)
-- [ ] T053 [US3] Move-to-actual flow (`components/budget/move-to-actual-sheet.tsx`) and transfers checklist ticking `data-model.md``transfers.done_at`, via `lib/actions/budget.ts` (`moveToActual`, `tickTransfer`, `undoMoveToActual`) (PB-3, IV)
+- [X] T050 [US3] Migrations in `supabase/migrations/` for `payrolls` (`pay_date`, `moved_at`, `leftover_envelope_id`), `budget_sections` (`payroll_id`, `name`, `sort`, `color`), `budget_items` (`section_id`, `name`, `amount`, `target_kind`, `target_envelope_id`, `account_id`), `transfers` (`payroll_id`, `from_account_id`, `to_account_id`, `amount`, `done_at`), with a trigger refusing `UPDATE`/`DELETE` on `budget_items` once the parent `payrolls.moved_at` is set (PB-4, constitution VI)
+- [X] T051 [US3] Write failing tests in `tests/engine/payroll.test.ts` for leftover and move-to-actual writes and the transfer list (PB-2, PB-3), then implement `lib/engine/payroll.ts` (`leftover`, `isPayrollLocked`, `planMoveToActual`, `cardCoverageWindow` per `contracts/engine-api.md`)
+- [X] T052 [US3] Budget screen (`app/(app)/budget/page.tsx`): payroll switcher, `data-model.md``budget_sections.sort`/`color` reorder, item form editing `budget_items.amount`/`target_kind`, via `lib/actions/budget.ts` (`upsertBudgetItem`, `reorderSections`, `changePayrollDate`) (PB-1, PB-5)
+- [X] T053 [US3] Move-to-actual flow (`components/budget/move-to-actual-sheet.tsx`) and transfers checklist ticking `data-model.md``transfers.done_at`, via `lib/actions/budget.ts` (`moveToActual`, `tickTransfer`, `undoMoveToActual`) (PB-3, IV)
 
 **Checkpoint**: US1, US2 and US3 all work independently; payroll fills real envelopes.
 
@@ -98,16 +98,16 @@
 
 **Independent Test**: Add charges across cut-offs, check statement membership, allocate, and mark paid; verify For CC Payment and undo.
 
-- [ ] T060 [US4] Migrations in `supabase/migrations/` for `cards` (`name`, `bank_id`, `cutoff_day`, `due_offset_days`), `card_charges` (`card_id`, `charged_on`, `amount`, `description`, `category_id`, `pay_source`, `source_envelope_id`, `source_account_id`, `budget_item_id`, `installments`, `repeat_monthly`), `charge_allocations` (`charge_id`, `occurrence_index`, `pay_source`, `source_envelope_id`, `source_account_id`, `budget_item_id`), `statement_payments` (`card_id`, `cutoff_on`, `paid_at`, `amount`, unique on `card_id`+`cutoff_on`)
-- [ ] T061 [US4] Write failing tests in `tests/engine/cards.test.ts` for `data-model.md``cards.cutoff_day` clamping and statement membership (CC-1, CC-6), then implement `clampCutoff`/`statementFor`/`statementStatus` in `lib/engine/cards.ts`
-- [ ] T062 [US4] Write failing tests for `card_charges.installments`/`repeat_monthly` expansion (CC-2, CC-3), then implement `expandChargeOccurrences` in `lib/engine/cards.ts`
-- [ ] T063 [US4] Write failing tests for card budget per payroll and over-budget rules (PB-6, CC-5), then implement `cardBudgetRemaining` in `lib/engine/cards.ts`
-- [ ] T064 [US4] Write failing tests for allocation and the pay gate (CC-4, CC-7, CC-8, CC-9), then implement `allocate`/`canMarkStatementPaid`/`planMarkPaid` in `lib/engine/allocation.ts`
-- [ ] T065 [US4] Card charge form (`components/cards/add-charge-sheet.tsx`) with pay-with options, repeat and installments, calling `lib/actions/cards.ts` (`addCardCharge`) — `data-model.md``card_charges.pay_source` and `budget_item_id` (required when `pay_source = 'card_budget'`, per `contracts/server-actions.md`)
-- [ ] T066 [US4] Cards screen (`app/(app)/cards/page.tsx`): rust hero (Paid from / By pay account, Left/Used), statements to pay, building up, colour legend, in `components/cards/`
-- [ ] T067 [US4] Allocate sheet (`components/cards/allocate-sheet.tsx`, writing `data-model.md``charge_allocations.occurrence_index`/`pay_source` rows) and Mark-as-paid (writing `statement_payments`), via `lib/actions/cards.ts` (`allocateCharge`, `undoAllocateCharge`, `markStatementPaid`, `undoStatementPayment`)
-- [ ] T068 [US4] Charges list with card filter (`components/cards/charges-table.tsx`) and per-statement CSV export route `app/api/cards/[cardId]/statements/[cutoffOn]/export/route.ts` per `contracts/export-api.md` (CC-10)
-- [ ] T069 [US4] Answer-key replay test in `tests/answer-key/2026-09.test.ts` for card statements and For CC Payment
+- [X] T060 [US4] Migrations in `supabase/migrations/` for `cards` (`name`, `bank_id`, `cutoff_day`, `due_offset_days`), `card_charges` (`card_id`, `charged_on`, `amount`, `description`, `category_id`, `pay_source`, `source_envelope_id`, `source_account_id`, `budget_item_id`, `installments`, `repeat_monthly`), `charge_allocations` (`charge_id`, `occurrence_index`, `pay_source`, `source_envelope_id`, `source_account_id`, `budget_item_id`), `statement_payments` (`card_id`, `cutoff_on`, `paid_at`, `amount`, unique on `card_id`+`cutoff_on`)
+- [X] T061 [US4] Write failing tests in `tests/engine/cards.test.ts` for `data-model.md``cards.cutoff_day` clamping and statement membership (CC-1, CC-6), then implement `clampCutoff`/`statementFor`/`statementStatus` in `lib/engine/cards.ts`
+- [X] T062 [US4] Write failing tests for `card_charges.installments`/`repeat_monthly` expansion (CC-2, CC-3), then implement `expandChargeOccurrences` in `lib/engine/cards.ts`
+- [X] T063 [US4] Write failing tests for card budget per payroll and over-budget rules (PB-6, CC-5), then implement `cardBudgetRemaining` in `lib/engine/cards.ts`
+- [X] T064 [US4] Write failing tests for allocation and the pay gate (CC-4, CC-7, CC-8, CC-9), then implement `allocate`/`canMarkStatementPaid`/`planMarkPaid` in `lib/engine/allocation.ts`
+- [X] T065 [US4] Card charge form (`components/cards/add-charge-sheet.tsx`) with pay-with options, repeat and installments, calling `lib/actions/cards.ts` (`addCardCharge`) — `data-model.md``card_charges.pay_source` and `budget_item_id` (required when `pay_source = 'card_budget'`, per `contracts/server-actions.md`)
+- [X] T066 [US4] Cards screen (`app/(app)/cards/page.tsx`): rust hero (Paid from / By pay account, Left/Used), statements to pay, building up, colour legend, in `components/cards/`
+- [X] T067 [US4] Allocate sheet (`components/cards/allocate-sheet.tsx`, writing `data-model.md``charge_allocations.occurrence_index`/`pay_source` rows) and Mark-as-paid (writing `statement_payments`), via `lib/actions/cards.ts` (`allocateCharge`, `undoAllocateCharge`, `markStatementPaid`, `undoStatementPayment`)
+- [X] T068 [US4] Charges list with card filter (`components/cards/charges-table.tsx`) and per-statement CSV export route `app/api/cards/[cardId]/statements/[cutoffOn]/export/route.ts` per `contracts/export-api.md` (CC-10)
+- [X] T069 [US4] Answer-key replay test in `tests/answer-key/2026-09.test.ts` for card statements and For CC Payment
 
 **Checkpoint**: US1–US4 all work independently; cards are fully wired to envelopes and payroll budgets.
 
