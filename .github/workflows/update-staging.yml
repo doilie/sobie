@@ -1,0 +1,56 @@
+name: Update staging
+
+# Run by hand when a phase finishes: Actions > Update staging > Run workflow,
+# or `gh workflow run update-staging.yml --ref main`.
+# Pushes main's migrations to sobie-dev, then merges the same commit into staging,
+# which makes Vercel redeploy the staging preview. Never runs `supabase config push`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-staging
+  cancel-in-progress: false
+
+jobs:
+  update-staging:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SOBIE_DEV_REF: whfzsqdzvbgpukdyyiju
+      SOBIE_DEV_POOLER_HOST: aws-1-eu-west-1.pooler.supabase.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # GitHub-hosted runners have no IPv6 egress, and `--remote=<project-ref>` resolves to
+      # Supabase's direct (IPv6-only, unless the paid IPv4 add-on is on) connection. The
+      # session pooler (port 5432, not the 6543 transaction pooler - migrations need session
+      # semantics) supports IPv4, so push through that instead.
+      - name: Push migrations to sobie-dev
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SOBIE_DEV_DB_PASSWORD: ${{ secrets.SOBIE_DEV_DB_PASSWORD }}
+        run: |
+          encoded_password=$(printf '%s' "$SOBIE_DEV_DB_PASSWORD" | jq -sRr @uri)
+          npx supabase db push \
+            --remote="postgresql://postgres.$SOBIE_DEV_REF:$encoded_password@$SOBIE_DEV_POOLER_HOST:5432/postgres" \
+            --skip-vault --yes
+
+      - name: Merge main into staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/merges" \
+            -f base=staging -f head="$GITHUB_SHA" \
+            -f commit_message="Merge main into staging"
