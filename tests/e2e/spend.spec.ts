@@ -88,7 +88,9 @@ test("adding money can seed a fund envelope with no payroll set up (EN-1)", asyn
     await page.goto(`${baseURL}/spend`);
     await page.getByRole("button", { name: "Add transaction" }).click();
     await page.getByRole("tab", { name: "Add money" }).click();
-    await page.getByRole("combobox", { name: "Envelope" }).fill("Emergency");
+    const envelopeCombobox = page.getByRole("combobox", { name: "Envelope" });
+    await envelopeCombobox.click();
+    await envelopeCombobox.fill("Emergency");
     await page.getByRole("option", { name: "Emergency" }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("25000");
     await page.getByRole("button", { name: "Save" }).click();
