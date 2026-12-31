@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SOBIE_DEV_REF: whfzsqdzvbgpukdyyiju
-      SOBIE_DEV_POOLER_HOST: aws-0-eu-west-1.pooler.supabase.com
+      SOBIE_DEV_POOLER_HOST: aws-1-eu-west-1.pooler.supabase.com
     steps:
       - uses: actions/checkout@v4
         with:
