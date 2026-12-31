@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { decidePostLoginRedirect } from "@/lib/auth/post-login-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -46,16 +47,13 @@ export async function GET(request: Request) {
       }
     }
 
-    // AC-1: a brand-new household (no banks yet) lands on the setup guide; everyone else lands
-    // on Money for now since Spend (US2, the prototype's default "home" tab) isn't built yet —
-    // change this to `/spend` once it exists.
     const { count } = await supabase
       .from("banks")
       .select("id", { count: "exact", head: true });
-    if (count === 0) {
-      return NextResponse.redirect(`${origin}/more/setup`);
-    }
+    return NextResponse.redirect(
+      `${origin}${decidePostLoginRedirect({ bankCount: count ?? 0 })}`,
+    );
   }
 
-  return NextResponse.redirect(`${origin}/money`);
+  return NextResponse.redirect(`${origin}/spend`);
 }

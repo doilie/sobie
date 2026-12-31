@@ -101,6 +101,7 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 
 1. **Given** a new Google user, **When** they sign in, **Then** they land on the setup guide with an empty private household (AC-1).
 2. **Given** a deleted account, **When** the user signs in on day 10, **Then** everything is restored; after day 30 they start fresh (AC-5).
+3. **Given** a returning user who already has at least one bank set up, **When** they sign in, **Then** they land on Spend, the app's home screen (AC-1).
 
 ### Edge Cases
 
@@ -171,7 +172,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 
 | ID | Rule | Acceptance check |
 | --- | --- | --- |
-| AC-1 | Sign-in is Google only; a first sign-in creates a private household. | A new Google user lands on the setup guide with empty data. |
+| AC-1 | Sign-in is Google only; a first sign-in creates a private household. A household with no banks yet lands on the setup guide; everyone else lands on Spend, the app's home screen. | A new Google user lands on the setup guide with empty data; a returning user lands on Spend. |
 | AC-2 | You can change your display name and time zone; email comes from Google. | Switching to Asia/Tokyo shows dates in Tokyo time; stored dates are unchanged. |
 | AC-3 | Export everything gives one CSV of all transactions. | Row count equals ledger transactions. |
 | AC-4 | Import from the spreadsheet is optional and never runs by itself. | A new account starts empty. |
