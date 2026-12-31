@@ -1,4 +1,5 @@
 import { AccountsView, type BankGroup } from "@/components/money/AccountsView";
+import { AddMoneySheet } from "@/components/money/AddMoneySheet";
 import { FundsView, type FundGroup } from "@/components/money/FundsView";
 import { MoneyHero } from "@/components/money/MoneyHero";
 import { MoneyTabs } from "@/components/money/MoneyTabs";
@@ -195,7 +196,18 @@ export default async function MoneyPage({
     >
       <MoneyTabs active={view} />
       <MoneyHero totals={totals} total={total} />
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
+        <AddMoneySheet
+          envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
+          accounts={(accounts ?? []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            currency: a.currency,
+          }))}
+          currencyDecimals={Object.fromEntries(
+            (currencies ?? []).map((c) => [c.code, c.decimals]),
+          )}
+        />
         <MoveMoneySheet
           envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
           accounts={(accounts ?? []).map((a) => ({
