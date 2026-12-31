@@ -146,7 +146,7 @@
 - [X] T093 Close the SC-002 gap for PB-5: `tests/e2e/budget.spec.ts` covering `changePayrollDate` — done when changing a payroll's date is confirmed via the UI/DB to shift its availability window
 - [X] T094 Close the SC-002 gap for CC-10: `tests/e2e/cards.spec.ts` covering the per-statement CSV export route — done when the downloaded file has one row per charge plus a total row
 - [X] T095 Close the SC-002 gap for AC-2/AC-3/AC-4/AC-5: `tests/e2e/account.spec.ts` covering `updateProfile` (display name), the export route (row count matches ledger transactions), that import never runs by itself, and `deleteAccount` + the purge job (backdating `deleted_at` past the 30-day grace period rather than waiting); the grace-period restore decision itself (AC-5) was extracted into `lib/auth/delete-grace-period.ts` (`isWithinGracePeriod`), tested in `tests/delete-grace-period.test.ts`, mirroring T091's `decidePostLoginRedirect` extraction since the real `/auth/callback` sign-in path is still only drivable with a real Google OAuth code
-- [ ] T096 Close the SC-002 gap for UX-1/UX-2: `tests/e2e/combobox.spec.ts` covering type-to-filter narrowing on an item-picker combobox and the create-vs-reuse category flow (a brand-new name offers "Create "X""; an existing name in a different case/spacing reuses it) — done when SC-002 holds for every rule ID in spec.md
+- [X] T096 Close the SC-002 gap for UX-1/UX-2: `tests/e2e/combobox.spec.ts` covering type-to-filter narrowing on an item-picker combobox and the create-vs-reuse category flow (a brand-new name offers "Create "X""; an existing name in a different case/spacing reuses it) — done when SC-002 holds for every rule ID in spec.md
 
 ## Dependencies & Execution Order
 
