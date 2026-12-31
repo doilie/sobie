@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fredoka, Inter } from "next/font/google";
 import "./globals.css";
 
@@ -17,6 +17,15 @@ const fredoka = Fredoka({
 export const metadata: Metadata = {
   title: "Sobie",
   description: "Envelope budgeting",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icon-512.png",
+    apple: "/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#F2B544",
 };
 
 export default function RootLayout({
