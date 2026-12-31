@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cardStyle } from "@/components/money/styles";
 
 export type CoverageTotals = { ready: number; future: number; none: number };
@@ -60,6 +61,7 @@ export function StatementRow({
   dueTone,
   coverage,
   notAllocatedFormatted,
+  actions,
 }: {
   cardName: string;
   subtitle: string;
@@ -68,6 +70,7 @@ export function StatementRow({
   dueTone: DueTone;
   coverage: CoverageTotals;
   notAllocatedFormatted: string | null;
+  actions?: ReactNode;
 }) {
   const tone = DUE_TONE_STYLE[dueTone];
   return (
@@ -120,6 +123,7 @@ export function StatementRow({
           {notAllocatedFormatted} not allocated · Allocate first
         </span>
       )}
+      {actions}
     </div>
   );
 }
