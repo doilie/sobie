@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, type MutableRefObject } from "react";
 import { cardStyle, inputStyle, labelStyle } from "@/components/money/styles";
@@ -144,6 +145,20 @@ export function GeneralSettings({
           <span style={{ fontWeight: 700 }}>{streakTarget} days</span>
         </div>
       </button>
+
+      <Link
+        href="/more/settings/currencies"
+        style={{
+          ...cardStyle,
+          display: "block",
+          padding: "16px",
+          fontWeight: 700,
+          color: "inherit",
+          textDecoration: "none",
+        }}
+      >
+        Currencies
+      </Link>
     </div>
   );
 }
