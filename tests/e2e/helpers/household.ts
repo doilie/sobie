@@ -153,6 +153,131 @@ export async function seedSpendableHousehold(
   };
 }
 
+// Seeds the minimum a household needs to test adding money to a fund envelope (EN-1): a
+// currency, a bank, an account, and one fund envelope with no payroll anywhere in sight -
+// T098 fixed addMoney reaching fund envelopes regardless of payroll setup.
+export async function seedFundEnvelope(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<SpendableHousehold> {
+  await admin
+    .from("currencies")
+    .insert({
+      household_id: householdId,
+      code: "PHP",
+      symbol: "\u20b1",
+      rate_to_base_micro: 1_000_000,
+      decimals: 2,
+    })
+    .throwOnError();
+
+  const { data: bank } = await admin
+    .from("banks")
+    .insert({ household_id: householdId, name: "Test Bank" })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: account } = await admin
+    .from("accounts")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: "BDO Optimum",
+      currency: "PHP",
+      liquidity: "liquid",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: group } = await admin
+    .from("envelope_groups")
+    .insert({ household_id: householdId, name: "Savings", sort: 1 })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: envelope } = await admin
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      group_id: group!.id,
+      name: "Emergency",
+      kind: "fund",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  return {
+    bankId: bank!.id,
+    accountId: account!.id,
+    envelopeId: envelope!.id,
+  };
+}
+
+export type FundEnvelopePair = {
+  accountId: string;
+  fromEnvelopeId: string;
+  toEnvelopeId: string;
+  fundedAmountMinor: number;
+};
+
+// Seeds two fund envelopes in the same account, one already funded (EN-2's moveBetweenEnvelopes
+// needs an existing balance to move from) and one empty - the minimum to test both a successful
+// move and the insufficient-balance refusal.
+export async function seedFundEnvelopePair(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<FundEnvelopePair> {
+  const { accountId, envelopeId: fromEnvelopeId } = await seedFundEnvelope(
+    admin,
+    householdId,
+  );
+
+  const { data: group } = await admin
+    .from("envelope_groups")
+    .select("id")
+    .eq("household_id", householdId)
+    .single()
+    .throwOnError();
+
+  const { data: toEnvelope } = await admin
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      group_id: group!.id,
+      name: "Travel",
+      kind: "fund",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const fundedAmountMinor = 5_000_00;
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: new Date().toISOString().slice(0, 10),
+      envelope_id: fromEnvelopeId,
+      account_id: accountId,
+      amount: fundedAmountMinor,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  return {
+    accountId,
+    fromEnvelopeId,
+    toEnvelopeId: toEnvelope!.id,
+    fundedAmountMinor,
+  };
+}
+
 export type CardWithCharge = {
   cardId: string;
   cardName: string;
