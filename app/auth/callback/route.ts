@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isWithinGracePeriod } from "@/lib/auth/delete-grace-period";
 import { decidePostLoginRedirect } from "@/lib/auth/post-login-redirect";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,10 +33,10 @@ export async function GET(request: Request) {
           .select("deleted_at")
           .eq("id", profile.household_id)
           .maybeSingle();
-        const deletedAt = household?.deleted_at;
-        const withinGracePeriod =
-          !!deletedAt &&
-          Date.now() - new Date(deletedAt).getTime() < 30 * 24 * 60 * 60 * 1000;
+        const withinGracePeriod = isWithinGracePeriod({
+          deletedAt: household?.deleted_at ?? null,
+          now: Date.now(),
+        });
         if (withinGracePeriod) {
           // AC-5: "signing in during that time cancels the delete" - restores access right here,
           // before the caller ever sees an authenticated page.
