@@ -135,6 +135,7 @@
 - [ ] T082 [P] Vercel prod deploy against the prod Supabase project
 - [X] T083 Full `tests/e2e/` run at 390 px and 1280 px (SC-004)
 - [X] T084 [US4] Add a UI/action to create a credit card (`lib/actions/cards.ts` `createCard`, a card-creation sheet under `components/cards/`): T060-T069 built charge-logging/allocation/payment assuming a card already exists, but nothing lets a user create one — the only way `cards` rows exist today is a direct DB insert in test scripts (CC-1)
+- [ ] T085 Manually verify T084 (credit card creation) on staging (https://sobie-git-staging-doilie.vercel.app) once `update-staging.yml` has run against this PR's merge, before T082's prod deploy
 
 ## Dependencies & Execution Order
 
