@@ -121,7 +121,7 @@
 
 - [X] T070 [US5] Account tab (`app/(app)/more/account/page.tsx`) editing `data-model.md``profiles.display_name`/`time_zone` via `lib/actions/account.ts` (`updateProfile`) (AC-2)
 - [X] T071 [US5] Export-everything route `app/api/export/route.ts` per `contracts/export-api.md`, streaming one row per `transactions` row (AC-3)
-- [ ] T072 [US5] Optional spreadsheet import (`components/account/import-sheet.tsx`, `lib/actions/account.ts``requestImport`) — never runs automatically (AC-4)
+- [X] T072 [US5] Optional spreadsheet import (`components/account/import-sheet.tsx`, `lib/actions/account.ts``requestImport`) — never runs automatically (AC-4)
 - [ ] T073 [US5] Delete account (`components/account/delete-account-sheet.tsx`, `lib/actions/account.ts``deleteAccount`/`cancelDelete`) setting `data-model.md``households.deleted_at`, plus the scheduled purge job (research.md §9) for 30 days out (AC-5, IV)
 
 **Checkpoint**: All five user stories work independently end-to-end.
