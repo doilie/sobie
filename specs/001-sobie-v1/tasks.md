@@ -107,7 +107,7 @@
 - [X] T066 [US4] Cards screen (`app/(app)/cards/page.tsx`): rust hero (Paid from / By pay account, Left/Used), statements to pay, building up, colour legend, in `components/cards/`
 - [X] T067 [US4] Allocate sheet (`components/cards/allocate-sheet.tsx`, writing `data-model.md``charge_allocations.occurrence_index`/`pay_source` rows) and Mark-as-paid (writing `statement_payments`), via `lib/actions/cards.ts` (`allocateCharge`, `undoAllocateCharge`, `markStatementPaid`, `undoStatementPayment`)
 - [X] T068 [US4] Charges list with card filter (`components/cards/charges-table.tsx`) and per-statement CSV export route `app/api/cards/[cardId]/statements/[cutoffOn]/export/route.ts` per `contracts/export-api.md` (CC-10)
-- [ ] T069 [US4] Answer-key replay test in `tests/answer-key/2026-09.test.ts` for card statements and For CC Payment
+- [X] T069 [US4] Answer-key replay test in `tests/answer-key/2026-09.test.ts` for card statements and For CC Payment
 
 **Checkpoint**: US1–US4 all work independently; cards are fully wired to envelopes and payroll budgets.
 
