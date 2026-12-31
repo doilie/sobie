@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useIsOffline } from "./offline-banner";
 
 export function FormSheet({
   title,
@@ -23,6 +24,8 @@ export function FormSheet({
   onDelete?: () => void;
   deleteLabel?: string;
 }) {
+  const offline = useIsOffline();
+
   return (
     <div
       style={{
@@ -108,7 +111,10 @@ export function FormSheet({
 
         {children}
 
-        {error && (
+        {(error ??
+          (offline
+            ? "You're offline. Saves are paused until you're back online."
+            : null)) && (
           <div
             role="alert"
             style={{
@@ -120,7 +126,8 @@ export function FormSheet({
               padding: "10px 14px",
             }}
           >
-            {error}
+            {error ??
+              "You're offline. Saves are paused until you're back online."}
           </div>
         )}
 
@@ -135,6 +142,7 @@ export function FormSheet({
           <button
             type="button"
             onClick={onSave}
+            disabled={offline}
             style={{
               minHeight: "52px",
               border: 0,
@@ -144,7 +152,8 @@ export function FormSheet({
               fontFamily: "inherit",
               fontSize: "15px",
               fontWeight: 700,
-              cursor: "pointer",
+              cursor: offline ? "not-allowed" : "pointer",
+              opacity: offline ? 0.5 : 1,
             }}
           >
             {saveLabel}
@@ -153,6 +162,7 @@ export function FormSheet({
             <button
               type="button"
               onClick={onDelete}
+              disabled={offline}
               style={{
                 minHeight: "44px",
                 border: 0,
@@ -160,7 +170,8 @@ export function FormSheet({
                 color: "#A3301F",
                 fontFamily: "inherit",
                 fontWeight: 600,
-                cursor: "pointer",
+                cursor: offline ? "not-allowed" : "pointer",
+                opacity: offline ? 0.5 : 1,
               }}
             >
               {deleteLabel}

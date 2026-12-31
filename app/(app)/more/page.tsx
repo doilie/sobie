@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cardStyle } from "@/components/money/styles";
+import { InstallPrompt } from "@/components/shell/install-prompt";
 
 const LINKS = [
   { href: "/more/account", label: "Account" },
@@ -45,6 +46,7 @@ export default function MorePage() {
           </Link>
         ))}
       </div>
+      <InstallPrompt />
     </div>
   );
 }
