@@ -112,6 +112,7 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 - Deleting a currency that is the base or still used by an account is refused (EN-4).
 - A new household starts with no currencies; the Setup guide offers adding one before an account can be created, since an account needs an existing currency to reference (EN-3).
 - Adding money (SP-6) can target any envelope, fund included, not only a spendable one, so a fund envelope can be seeded with its first balance with nothing to move from yet (EN-1).
+- The Money screen's "move between envelopes" is available with no payroll set up; it only needs an envelope with a balance and another envelope in the same account (EN-2).
 - Offline: screens say the app is offline and block saves.
 - A dropdown for picking an existing item (card, envelope, account, category, bank, budget item) with no text typed shows every option; typed text that matches nothing shows no options (UX-1).
 - Typing a category name that already exists, compared without regard to case or surrounding spaces, picks the existing category instead of creating a duplicate (UX-2).

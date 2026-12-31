@@ -2,6 +2,7 @@ import { AccountsView, type BankGroup } from "@/components/money/AccountsView";
 import { FundsView, type FundGroup } from "@/components/money/FundsView";
 import { MoneyHero } from "@/components/money/MoneyHero";
 import { MoneyTabs } from "@/components/money/MoneyTabs";
+import { MoveMoneySheet } from "@/components/money/MoveMoneySheet";
 import {
   accountBalance,
   envelopeAccountBreakdown,
@@ -194,6 +195,19 @@ export default async function MoneyPage({
     >
       <MoneyTabs active={view} />
       <MoneyHero totals={totals} total={total} />
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <MoveMoneySheet
+          envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
+          accounts={(accounts ?? []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            currency: a.currency,
+          }))}
+          currencyDecimals={Object.fromEntries(
+            (currencies ?? []).map((c) => [c.code, c.decimals]),
+          )}
+        />
+      </div>
       {body}
     </div>
   );
