@@ -110,6 +110,7 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 - Going over a card budget not yet in the bank saves with a warning; over a moved budget is refused (CC-5).
 - Editing or deleting a transaction more than one month past its date is refused (constitution III).
 - Deleting a currency that is the base or still used by an account is refused (EN-4).
+- A new household starts with no currencies; the Setup guide offers adding one before an account can be created, since an account needs an existing currency to reference (EN-3).
 - Offline: screens say the app is offline and block saves.
 - A dropdown for picking an existing item (card, envelope, account, category, bank, budget item) with no text typed shows every option; typed text that matches nothing shows no options (UX-1).
 - Typing a category name that already exists, compared without regard to case or surrounding spaces, picks the existing category instead of creating a duplicate (UX-2).
