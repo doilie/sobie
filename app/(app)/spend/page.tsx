@@ -311,6 +311,10 @@ export default async function SpendPage() {
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <AddTransactionSheet
           envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
+          allEnvelopes={(allEnvelopes ?? []).map((e) => ({
+            id: e.id,
+            name: e.name,
+          }))}
           accounts={(accounts ?? []).map((a) => ({
             id: a.id,
             name: a.name,

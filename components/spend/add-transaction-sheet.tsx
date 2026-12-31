@@ -43,6 +43,7 @@ function Fields({
   initial,
   formRef,
   envelopes,
+  allEnvelopes,
   accounts,
   categories,
   onModeChange,
@@ -51,11 +52,16 @@ function Fields({
   initial: FormState;
   formRef: MutableRefObject<FormState>;
   envelopes: SpendableEnvelopeOption[];
+  allEnvelopes: SpendableEnvelopeOption[];
   accounts: AccountOption[];
   categories: CategoryOption[];
   onModeChange: (mode: Mode) => void;
   onCreateCategory: (name: string) => void;
 }) {
+  // SP-6/EN-1: adding money can seed any envelope, fund included, not only a spendable one -
+  // otherwise a fund envelope like Emergency could never receive its first balance. Logging
+  // spending (SP-5) stays spendable-only, matching the Spend screen's own purpose.
+  const envelopeOptions = initial.mode === "spend" ? envelopes : allEnvelopes;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <div
@@ -81,7 +87,7 @@ function Fields({
       <label style={labelStyle}>
         Envelope
         <Combobox
-          options={envelopes}
+          options={envelopeOptions}
           value={initial.envelopeId}
           onChange={(id) => {
             formRef.current.envelopeId = id;
@@ -156,11 +162,13 @@ function Fields({
 
 export function AddTransactionSheet({
   envelopes,
+  allEnvelopes,
   accounts,
   categories,
   currencyDecimals,
 }: {
   envelopes: SpendableEnvelopeOption[];
+  allEnvelopes: SpendableEnvelopeOption[];
   accounts: AccountOption[];
   categories: CategoryOption[];
   currencyDecimals: Record<string, number>;
@@ -183,14 +191,17 @@ export function AddTransactionSheet({
 
   // Same staleness risk as add-charge-sheet.tsx's syncDefaults: useRef's initializer runs
   // once at mount, so re-validate envelope/account defaults against current props on every
-  // open rather than trusting a value baked in before this household had any.
+  // open rather than trusting a value baked in before this household had any. Checked against
+  // whichever list the current mode uses, since "add money" accepts any envelope (fund
+  // included) while "spend" stays spendable-only.
   function syncDefaults() {
     const f = formRef.current;
+    const envelopeOptions = f.mode === "spend" ? envelopes : allEnvelopes;
     formRef.current = {
       ...f,
-      envelopeId: envelopes.some((e) => e.id === f.envelopeId)
+      envelopeId: envelopeOptions.some((e) => e.id === f.envelopeId)
         ? f.envelopeId
-        : (envelopes[0]?.id ?? ""),
+        : (envelopeOptions[0]?.id ?? ""),
       accountId: accounts.some((a) => a.id === f.accountId)
         ? f.accountId
         : (accounts[0]?.id ?? ""),
@@ -198,8 +209,8 @@ export function AddTransactionSheet({
   }
 
   function openForm(mode: Mode, error?: string) {
-    syncDefaults();
     formRef.current = { ...formRef.current, mode };
+    syncDefaults();
     openSheet({
       title: mode === "spend" ? "Log spending" : "Add money",
       error,
@@ -210,6 +221,7 @@ export function AddTransactionSheet({
           initial={formRef.current}
           formRef={formRef}
           envelopes={envelopes}
+          allEnvelopes={allEnvelopes}
           accounts={accounts}
           categories={categoriesRef.current}
           onModeChange={(next) => openForm(next)}
@@ -292,7 +304,7 @@ export function AddTransactionSheet({
     router.refresh();
   }
 
-  const disabled = envelopes.length === 0 || accounts.length === 0;
+  const disabled = allEnvelopes.length === 0 || accounts.length === 0;
 
   return (
     <button

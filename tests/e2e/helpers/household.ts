@@ -153,6 +153,70 @@ export async function seedSpendableHousehold(
   };
 }
 
+// Seeds the minimum a household needs to test adding money to a fund envelope (EN-1): a
+// currency, a bank, an account, and one fund envelope with no payroll anywhere in sight -
+// T098 fixed addMoney reaching fund envelopes regardless of payroll setup.
+export async function seedFundEnvelope(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<SpendableHousehold> {
+  await admin
+    .from("currencies")
+    .insert({
+      household_id: householdId,
+      code: "PHP",
+      symbol: "\u20b1",
+      rate_to_base_micro: 1_000_000,
+      decimals: 2,
+    })
+    .throwOnError();
+
+  const { data: bank } = await admin
+    .from("banks")
+    .insert({ household_id: householdId, name: "Test Bank" })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: account } = await admin
+    .from("accounts")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: "BDO Optimum",
+      currency: "PHP",
+      liquidity: "liquid",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: group } = await admin
+    .from("envelope_groups")
+    .insert({ household_id: householdId, name: "Savings", sort: 1 })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: envelope } = await admin
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      group_id: group!.id,
+      name: "Emergency",
+      kind: "fund",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  return {
+    bankId: bank!.id,
+    accountId: account!.id,
+    envelopeId: envelope!.id,
+  };
+}
+
 export type CardWithCharge = {
   cardId: string;
   cardName: string;
