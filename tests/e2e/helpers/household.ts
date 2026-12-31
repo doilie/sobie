@@ -152,3 +152,20 @@ export async function seedSpendableHousehold(
     envelopeId: envelope!.id,
   };
 }
+
+// Seeds a single open (not-yet-moved) payroll, the minimum /budget needs to show a payday to
+// change (PB-5) or move to actual (PB-2/PB-3).
+export async function seedOpenPayroll(
+  admin: SupabaseClient,
+  householdId: string,
+  payDate: string,
+): Promise<{ payrollId: string }> {
+  const { data: payroll } = await admin
+    .from("payrolls")
+    .insert({ household_id: householdId, pay_date: payDate })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  return { payrollId: payroll!.id };
+}
