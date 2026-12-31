@@ -163,6 +163,19 @@ export function AccountSettings({
         <span style={{ fontSize: "13px", color: "#5B6661" }}>Email</span>
         <span style={{ fontWeight: 700 }}>{email}</span>
       </div>
+      <a
+        href="/api/export"
+        style={{
+          ...cardStyle,
+          display: "block",
+          padding: "16px",
+          fontWeight: 600,
+          color: "inherit",
+          textDecoration: "none",
+        }}
+      >
+        Export my data
+      </a>
     </div>
   );
 }
