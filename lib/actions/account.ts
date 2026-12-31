@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { currentHouseholdId } from "@/lib/db/household";
 import { createClient } from "@/lib/supabase/server";
 
 const updateProfileSchema = z.object({
@@ -58,4 +59,113 @@ export async function updateProfile(
     .eq("user_id", user.id);
   if (error) return { ok: false, reason: error.message };
   return { ok: true };
+}
+
+const importRowSchema = z.object({
+  group: z.string().trim().min(1),
+  envelope: z.string().trim().min(1),
+  account: z.string().trim().min(1),
+  occurredAt: z.string().trim().min(1),
+  amountMinor: z.number().int(),
+  description: z.string().trim().max(200),
+});
+
+const requestImportSchema = z.object({
+  rows: z.array(importRowSchema).min(1, "No rows to import."),
+});
+
+export type RequestImportInput = z.infer<typeof requestImportSchema>;
+
+type RequestImportResult =
+  | { ok: true; importedCount: number; skipped: string[] }
+  | { ok: false; reason: string };
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+// AC-4: this only ever runs from a user-initiated upload (components/account/import-sheet.tsx
+// parses the spreadsheet client-side and posts the normalised rows here) - never on sign-in or
+// any other automatic trigger, so "a new account starts empty" always holds.
+//
+// A row's account/envelope is matched by exact name against what the household has already set
+// up (via the setup guide, T034), rather than auto-creating a bank/currency/liquidity for an
+// unrecognised account name - those are real-money properties this import has no reliable way
+// to infer from the spreadsheet, so guessing them wrong would be worse than just skipping the
+// row and telling the owner what to set up first.
+export async function requestImport(
+  input: RequestImportInput,
+): Promise<RequestImportResult> {
+  const parsed = requestImportSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: parsed.error.issues[0].message };
+  }
+
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+
+  const [{ data: accounts }, { data: groups }, { data: envelopes }] =
+    await Promise.all([
+      supabase.from("accounts").select("id, name, currency"),
+      supabase.from("envelope_groups").select("id, name"),
+      supabase.from("envelopes").select("id, name, group_id"),
+    ]);
+
+  const accountByName = new Map(
+    (accounts ?? []).map((a) => [a.name, { id: a.id, currency: a.currency }]),
+  );
+  const groupNameById = new Map((groups ?? []).map((g) => [g.id, g.name]));
+  const envelopeByKey = new Map(
+    (envelopes ?? [])
+      .filter((e) => groupNameById.has(e.group_id))
+      .map((e) => [`${groupNameById.get(e.group_id)}::${e.name}`, e.id]),
+  );
+
+  const toInsert: {
+    household_id: string;
+    occurred_at: string;
+    envelope_id: string;
+    account_id: string;
+    amount: number;
+    currency: string;
+    kind: string;
+    description: string;
+  }[] = [];
+  const skipped = new Set<string>();
+
+  for (const row of parsed.data.rows) {
+    const account = accountByName.get(row.account);
+    const envelopeId = envelopeByKey.get(`${row.group}::${row.envelope}`);
+    if (!account || !envelopeId) {
+      skipped.add(
+        !account ? `Account "${row.account}"` : `Envelope "${row.envelope}"`,
+      );
+      continue;
+    }
+    toInsert.push({
+      household_id: householdId,
+      occurred_at: row.occurredAt,
+      envelope_id: envelopeId,
+      account_id: account.id,
+      amount: row.amountMinor,
+      currency: account.currency,
+      kind: "import",
+      description: row.description,
+    });
+  }
+
+  for (const batch of chunk(toInsert, 500)) {
+    const { error } = await supabase.from("transactions").insert(batch);
+    if (error) return { ok: false, reason: error.message };
+  }
+
+  return {
+    ok: true,
+    importedCount: toInsert.length,
+    skipped: [...skipped].sort(),
+  };
 }
