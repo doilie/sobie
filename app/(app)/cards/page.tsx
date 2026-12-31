@@ -7,6 +7,7 @@ import {
   type BudgetItemOption,
 } from "@/components/cards/add-charge-sheet";
 import { CardsHero, type CardsHeroLine } from "@/components/cards/CardsHero";
+import { ChargesTable, type ChargeRow } from "@/components/cards/charges-table";
 import { CoverageLegend } from "@/components/cards/CoverageLegend";
 import {
   StatementRow,
@@ -39,6 +40,13 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((to - from) / 86_400_000);
 }
 
+const PAY_SOURCE_DISPLAY: Record<string, string> = {
+  envelope: "Envelope",
+  card_budget: "Card budget",
+  outside: "Outside money",
+  unallocated: "Not allocated yet",
+};
+
 export default async function CardsPage() {
   const supabase = await createClient();
 
@@ -67,6 +75,12 @@ export default async function CardsPage() {
     supabase.from("categories").select("id, name"),
     supabase.from("cards").select("id, name"),
   ]);
+
+  const { data: allCharges } = await supabase
+    .from("card_charges")
+    .select(
+      "id, card_id, charged_on, amount, description, installments, repeat_monthly, pay_source",
+    );
 
   const phpMeta = (currencies ?? []).find((c) => c.code === BASE_CURRENCY) ?? {
     code: BASE_CURRENCY,
@@ -234,6 +248,23 @@ export default async function CardsPage() {
     currency: a.currency,
   }));
 
+  const chargeRows: ChargeRow[] = (allCharges ?? [])
+    .map((c) => ({
+      id: c.id,
+      cardId: c.card_id,
+      cardName: cardsById.get(c.card_id)?.name ?? "Card",
+      chargedOn: c.charged_on,
+      description: c.description,
+      amountFormatted: money(c.amount),
+      repeatLabel: c.installments
+        ? `${c.installments} months`
+        : c.repeat_monthly
+          ? "Repeats monthly"
+          : null,
+      paySourceLabel: PAY_SOURCE_DISPLAY[c.pay_source] ?? c.pay_source,
+    }))
+    .sort((a, b) => b.chargedOn.localeCompare(a.chargedOn));
+
   return (
     <div
       style={{
@@ -296,15 +327,30 @@ export default async function CardsPage() {
                 coverage.none > 0 ? money(coverage.none) : null
               }
               actions={
-                <AllocateSheet
-                  cardId={group.cardId}
-                  cutoffOn={group.cutoffOn}
-                  unallocated={unallocatedOf(group)}
-                  canMarkPaid={canMarkPaidOf(group)}
-                  envelopes={envelopeOptions}
-                  accounts={accountOptions}
-                  budgetItems={budgetItemOptions}
-                />
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <AllocateSheet
+                    cardId={group.cardId}
+                    cutoffOn={group.cutoffOn}
+                    unallocated={unallocatedOf(group)}
+                    canMarkPaid={canMarkPaidOf(group)}
+                    envelopes={envelopeOptions}
+                    accounts={accountOptions}
+                    budgetItems={budgetItemOptions}
+                  />
+                  <a
+                    href={`/api/cards/${group.cardId}/statements/${group.cutoffOn}/export`}
+                    style={{ fontSize: "12px", color: "#5B6661" }}
+                  >
+                    Export CSV
+                  </a>
+                </div>
               }
             />
           );
@@ -339,19 +385,42 @@ export default async function CardsPage() {
                 coverage.none > 0 ? money(coverage.none) : null
               }
               actions={
-                <AllocateSheet
-                  cardId={group.cardId}
-                  cutoffOn={group.cutoffOn}
-                  unallocated={unallocatedOf(group)}
-                  canMarkPaid={false}
-                  envelopes={envelopeOptions}
-                  accounts={accountOptions}
-                  budgetItems={budgetItemOptions}
-                />
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <AllocateSheet
+                    cardId={group.cardId}
+                    cutoffOn={group.cutoffOn}
+                    unallocated={unallocatedOf(group)}
+                    canMarkPaid={false}
+                    envelopes={envelopeOptions}
+                    accounts={accountOptions}
+                    budgetItems={budgetItemOptions}
+                  />
+                  <a
+                    href={`/api/cards/${group.cardId}/statements/${group.cutoffOn}/export`}
+                    style={{ fontSize: "12px", color: "#5B6661" }}
+                  >
+                    Export CSV
+                  </a>
+                </div>
               }
             />
           );
         })}
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <h2 style={{ fontSize: "15px", margin: 0 }}>Charges</h2>
+        <ChargesTable
+          charges={chargeRows}
+          cards={(cards ?? []).map((c) => ({ id: c.id, name: c.name }))}
+        />
       </div>
 
       <CoverageLegend />
