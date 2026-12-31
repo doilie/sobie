@@ -26,6 +26,7 @@ export function MoneyTabs({ active }: { active: "accounts" | "funds" }) {
           <Link
             key={tab.key}
             href={tab.href}
+            aria-current={on ? "page" : undefined}
             style={{
               ...pillStyle,
               border: "1px solid " + (on ? "#123D33" : "#DAD6CB"),

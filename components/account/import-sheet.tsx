@@ -2,7 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useRef } from "react";
-import { cardStyle, primaryButtonStyle } from "@/components/money/styles";
+import {
+  cardStyle,
+  labelStyle,
+  primaryButtonStyle,
+} from "@/components/money/styles";
 import { useShell } from "@/components/shell/ShellContext";
 import { requestImport, type RequestImportInput } from "@/lib/actions/account";
 
@@ -71,14 +75,18 @@ function ImportFields({
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      <input
-        type="file"
-        accept=".xlsx"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) onFile(file);
-        }}
-      />
+      <label style={labelStyle}>
+        Spreadsheet file
+        <input
+          type="file"
+          accept=".xlsx"
+          aria-label="Spreadsheet file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onFile(file);
+          }}
+        />
+      </label>
       {rowCount !== null && (
         <div style={{ ...cardStyle, padding: "12px 14px", fontSize: "14px" }}>
           {rowCount > 0
