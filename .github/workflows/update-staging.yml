@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SOBIE_DEV_REF: whfzsqdzvbgpukdyyiju
+      SOBIE_DEV_POOLER_HOST: aws-0-eu-west-1.pooler.supabase.com
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,10 +33,19 @@ jobs:
 
       - run: npm ci
 
+      # GitHub-hosted runners have no IPv6 egress, and `--remote=<project-ref>` resolves to
+      # Supabase's direct (IPv6-only, unless the paid IPv4 add-on is on) connection. The
+      # session pooler (port 5432, not the 6543 transaction pooler - migrations need session
+      # semantics) supports IPv4, so push through that instead.
       - name: Push migrations to sobie-dev
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: npx supabase db push --remote="$SOBIE_DEV_REF" --skip-vault --yes
+          SOBIE_DEV_DB_PASSWORD: ${{ secrets.SOBIE_DEV_DB_PASSWORD }}
+        run: |
+          encoded_password=$(printf '%s' "$SOBIE_DEV_DB_PASSWORD" | jq -sRr @uri)
+          npx supabase db push \
+            --remote="postgresql://postgres.$SOBIE_DEV_REF:$encoded_password@$SOBIE_DEV_POOLER_HOST:5432/postgres" \
+            --skip-vault --yes
 
       - name: Merge main into staging
         env:
