@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   deleteTestUser,
+  seedFundEnvelope,
   seedFundEnvelopePair,
   signInNewUser,
 } from "./helpers/household";
@@ -83,6 +84,36 @@ test("moving more than the source envelope holds is refused (EN-2)", async ({
       .eq("household_id", householdId)
       .eq("kind", "transfer");
     expect(count).toBe(0);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-1/SP-6: the Money screen can add money to a fund envelope directly, no detour through
+// Spend required (T100).
+test("adding money from the Money screen credits the chosen envelope and account (EN-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { accountId, envelopeId } = await seedFundEnvelope(admin, householdId);
+
+  try {
+    await page.goto(`${baseURL}/money`);
+    await page.getByRole("button", { name: "Add money" }).click();
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("25000");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Money added.");
+
+    const { data: transaction } = await admin
+      .from("transactions")
+      .select("kind, amount, envelope_id, account_id")
+      .eq("household_id", householdId)
+      .eq("kind", "add_money")
+      .single();
+    expect(transaction?.envelope_id).toBe(envelopeId);
+    expect(transaction?.account_id).toBe(accountId);
+    expect(transaction?.amount).toBe(2500000);
   } finally {
     await deleteTestUser(admin, userId);
   }

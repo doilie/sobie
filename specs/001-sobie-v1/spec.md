@@ -211,7 +211,7 @@ The prototype is the visual reference. Below 900 px wide navigation is a bottom 
 | Spend | Per-day hero with mood mascot and projection, spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending, roll over |
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
 | Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist | Edit amounts, add item, reorder sections, move to actual |
-| Money | Accounts and Funds views, totals by liquidity and fund group | Add account, move between envelopes |
+| Money | Accounts and Funds views, totals by liquidity and fund group | Add account, add money, move between envelopes |
 | More | History, Installments, Setup, Settings, Account | Search history, edit settings, currencies, export, sign out, delete account |
 | Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): add transaction, card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
 
