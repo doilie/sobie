@@ -22,9 +22,11 @@ import {
   type CreateEnvelopeInput,
 } from "@/lib/actions/envelopes";
 import {
+  deleteCurrency,
   upsertCurrency,
   type UpsertCurrencyInput,
 } from "@/lib/actions/currencies";
+import { updateSettings } from "@/lib/actions/settings";
 
 type Currency = {
   code: string;
@@ -142,9 +144,11 @@ function EnvelopeFields({
 
 function CurrencyFields({
   initial,
+  isNew,
   formRef,
 }: {
   initial: UpsertCurrencyInput;
+  isNew: boolean;
   formRef: MutableRefObject<UpsertCurrencyInput>;
 }) {
   return (
@@ -155,6 +159,7 @@ function CurrencyFields({
           style={inputStyle}
           autoFocus
           defaultValue={initial.code}
+          disabled={!isNew}
           maxLength={8}
           onChange={(e) => {
             formRef.current.code = e.target.value.toUpperCase();
@@ -204,18 +209,75 @@ function CurrencyFields({
   );
 }
 
+function toCurrencyFormInput(c: Currency): UpsertCurrencyInput {
+  return {
+    code: c.code,
+    symbol: c.symbol,
+    rate: c.rate_to_base_micro / 1_000_000,
+    decimals: c.decimals,
+  };
+}
+
+type SettingsForm = { thresholdMajor: string; streakTarget: number };
+
+function SettingsFields({
+  initial,
+  formRef,
+}: {
+  initial: SettingsForm;
+  formRef: MutableRefObject<SettingsForm>;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <label style={labelStyle}>
+        Low daily threshold (₱)
+        <input
+          style={inputStyle}
+          type="number"
+          step="0.01"
+          min="0"
+          defaultValue={initial.thresholdMajor}
+          onChange={(e) => {
+            formRef.current.thresholdMajor = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Streak target (days)
+        <input
+          style={inputStyle}
+          type="number"
+          step="1"
+          min="0"
+          defaultValue={initial.streakTarget}
+          onChange={(e) => {
+            formRef.current.streakTarget = Number(e.target.value);
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
 export function SetupGuide({
   banks,
   accounts,
   currencies,
   groups,
   envelopes,
+  settings,
 }: {
   banks: Bank[];
   accounts: Account[];
   currencies: Currency[];
   groups: Group[];
   envelopes: Envelope[];
+  settings: {
+    thresholdFormatted: string;
+    thresholdMajor: string;
+    streakTarget: number;
+    phpDecimals: number;
+  };
 }) {
   const { showToast, openSheet, closeSheet } = useShell();
   const router = useRouter();
@@ -232,15 +294,18 @@ export function SetupGuide({
     rate: 1,
     decimals: 2,
   });
-  function currencySheetFields(error?: string) {
+  function currencySheetFields(isNew: boolean, error?: string) {
     return {
-      title: "Add currency",
+      title: isNew ? "Add currency" : `Edit ${currencyFormRef.current.code}`,
       error,
       saveLabel: "Save",
-      onSave: () => void handleSaveCurrency(),
+      onSave: () => void handleSaveCurrency(isNew),
+      onDelete: isNew ? undefined : () => void handleDeleteCurrency(isNew),
+      deleteLabel: "Delete currency",
       children: (
         <CurrencyFields
           initial={currencyFormRef.current}
+          isNew={isNew}
           formRef={currencyFormRef}
         />
       ),
@@ -248,16 +313,76 @@ export function SetupGuide({
   }
   function openCurrencySheet() {
     currencyFormRef.current = { code: "", symbol: "", rate: 1, decimals: 2 };
-    openSheet(currencySheetFields());
+    openSheet(currencySheetFields(true));
   }
-  async function handleSaveCurrency() {
+  function openEditCurrencySheet(currency: Currency) {
+    currencyFormRef.current = toCurrencyFormInput(currency);
+    openSheet(currencySheetFields(false));
+  }
+  async function handleSaveCurrency(isNew: boolean) {
     const result = await upsertCurrency(currencyFormRef.current);
     if (!result.ok) {
-      openSheet(currencySheetFields(result.reason));
+      openSheet(currencySheetFields(isNew, result.reason));
       return;
     }
     closeSheet();
-    showToast("Currency added.");
+    showToast(isNew ? "Currency added." : "Currency saved.");
+    router.refresh();
+  }
+  async function handleDeleteCurrency(isNew: boolean) {
+    const result = await deleteCurrency({
+      currencyCode: currencyFormRef.current.code,
+    });
+    if (!result.ok) {
+      openSheet(currencySheetFields(isNew, result.reason));
+      return;
+    }
+    closeSheet();
+    showToast("Currency deleted.");
+    router.refresh();
+  }
+
+  // --- Preferences ---
+  const settingsFormRef = useRef<SettingsForm>({
+    thresholdMajor: settings.thresholdMajor,
+    streakTarget: settings.streakTarget,
+  });
+  function settingsSheetFields(error?: string) {
+    return {
+      title: "Preferences",
+      error,
+      saveLabel: "Save",
+      onSave: () => void handleSaveSettings(),
+      children: (
+        <SettingsFields
+          initial={settingsFormRef.current}
+          formRef={settingsFormRef}
+        />
+      ),
+    };
+  }
+  function openSettingsSheet() {
+    settingsFormRef.current = {
+      thresholdMajor: settings.thresholdMajor,
+      streakTarget: settings.streakTarget,
+    };
+    openSheet(settingsSheetFields());
+  }
+  async function handleSaveSettings() {
+    const lowDailyThresholdMinor = Math.round(
+      Number(settingsFormRef.current.thresholdMajor) *
+        10 ** settings.phpDecimals,
+    );
+    const result = await updateSettings({
+      lowDailyThresholdMinor,
+      streakTarget: settingsFormRef.current.streakTarget,
+    });
+    if (!result.ok) {
+      openSheet(settingsSheetFields(result.reason));
+      return;
+    }
+    closeSheet();
+    showToast("Preferences saved.");
     router.refresh();
   }
 
@@ -487,10 +612,20 @@ export function SetupGuide({
           <Empty>No currencies yet. Add one before adding an account.</Empty>
         ) : (
           currencies.map((c) => (
-            <Row key={c.code}>
+            <button
+              key={c.code}
+              type="button"
+              onClick={() => openEditCurrencySheet(c)}
+              style={{
+                ...cardStyle,
+                textAlign: "left",
+                padding: "12px 16px",
+                cursor: "pointer",
+              }}
+            >
               {c.symbol} {c.code}{" "}
               <span style={{ color: "#5B6661" }}>· {c.decimals} decimals</span>
-            </Row>
+            </button>
           ))
         )}
       </Section>
@@ -592,6 +727,48 @@ export function SetupGuide({
         ) : (
           spendableEnvelopes.map((e) => <Row key={e.id}>{e.name}</Row>)
         )}
+      </Section>
+
+      <Section
+        title="Preferences"
+        actions={
+          <button
+            type="button"
+            onClick={openSettingsSheet}
+            style={secondaryButtonStyle}
+          >
+            Edit
+          </button>
+        }
+      >
+        <Row>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <span>Low daily threshold</span>
+            <span style={{ fontWeight: 700 }}>
+              {settings.thresholdFormatted}
+            </span>
+          </div>
+        </Row>
+        <Row>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <span>Streak target</span>
+            <span style={{ fontWeight: 700 }}>
+              {settings.streakTarget} days
+            </span>
+          </div>
+        </Row>
       </Section>
     </div>
   );

@@ -52,17 +52,60 @@ test("a new household can add a currency from the Setup guide, unblocking accoun
   }
 });
 
-// Spec's UI table lists "currencies" among Settings' main actions; confirm the link exists.
-test("Settings links to the Currencies page", async ({ page, baseURL }) => {
-  const { admin, userId } = await signInNewUser(page, baseURL!);
+// T101: Settings and the Setup guide merged into one "Setup" screen - a currency can be edited
+// (not just added) and preferences (SP-7) live there too, so /more/settings is gone.
+test("Setup can edit an existing currency (EN-3)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
 
   try {
-    await page.goto(`${baseURL}/more/settings`);
-    await page.getByRole("link", { name: "Currencies" }).click();
-    await page.waitForURL(`${baseURL}/more/settings/currencies`);
-    await expect(
-      page.getByRole("heading", { name: "Currencies" }),
-    ).toBeVisible();
+    await page.goto(`${baseURL}/more/setup`);
+    await page.getByRole("button", { name: "+ Add currency" }).click();
+    await page.getByRole("textbox", { name: "Code" }).fill("PHP");
+    await page.getByRole("textbox", { name: "Symbol" }).fill("P");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Currency added.");
+
+    await page.getByRole("button", { name: "P PHP" }).click();
+    await page.getByRole("textbox", { name: "Symbol" }).fill("\u20b1");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Currency saved.");
+
+    const { data: currency } = await admin
+      .from("currencies")
+      .select("symbol")
+      .eq("household_id", householdId)
+      .eq("code", "PHP")
+      .single();
+    expect(currency?.symbol).toBe("\u20b1");
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// SP-7: the low-daily-threshold/streak preferences also live on the merged Setup screen now.
+test("Setup can edit preferences (SP-7)", async ({ page, baseURL }) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+
+  try {
+    await page.goto(`${baseURL}/more/setup`);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page
+      .getByRole("spinbutton", { name: "Low daily threshold" })
+      .fill("500");
+    await page.getByRole("spinbutton", { name: "Streak target" }).fill("7");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Preferences saved.");
+
+    const { data: settings } = await admin
+      .from("settings")
+      .select("low_daily_threshold, streak_target")
+      .eq("household_id", householdId)
+      .single();
+    expect(settings?.low_daily_threshold).toBe(50000);
+    expect(settings?.streak_target).toBe(7);
   } finally {
     await deleteTestUser(admin, userId);
   }
