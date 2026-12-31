@@ -21,7 +21,17 @@ import {
   createEnvelopeGroup,
   type CreateEnvelopeInput,
 } from "@/lib/actions/envelopes";
+import {
+  upsertCurrency,
+  type UpsertCurrencyInput,
+} from "@/lib/actions/currencies";
 
+type Currency = {
+  code: string;
+  symbol: string;
+  rate_to_base_micro: number;
+  decimals: number;
+};
 type Bank = { id: string; name: string };
 type Account = { id: string; name: string; bank_id: string };
 type Group = { id: string; name: string };
@@ -130,6 +140,70 @@ function EnvelopeFields({
   );
 }
 
+function CurrencyFields({
+  initial,
+  formRef,
+}: {
+  initial: UpsertCurrencyInput;
+  formRef: MutableRefObject<UpsertCurrencyInput>;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <label style={labelStyle}>
+        Code
+        <input
+          style={inputStyle}
+          autoFocus
+          defaultValue={initial.code}
+          maxLength={8}
+          onChange={(e) => {
+            formRef.current.code = e.target.value.toUpperCase();
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Symbol
+        <input
+          style={inputStyle}
+          defaultValue={initial.symbol}
+          maxLength={4}
+          onChange={(e) => {
+            formRef.current.symbol = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Rate to PHP
+        <input
+          style={inputStyle}
+          type="number"
+          step="0.000001"
+          defaultValue={initial.rate}
+          onChange={(e) => {
+            formRef.current.rate = Number(e.target.value);
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Decimals
+        <select
+          style={inputStyle}
+          defaultValue={initial.decimals}
+          onChange={(e) => {
+            formRef.current.decimals = Number(e.target.value);
+          }}
+        >
+          {[0, 1, 2, 3].map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 export function SetupGuide({
   banks,
   accounts,
@@ -139,16 +213,53 @@ export function SetupGuide({
 }: {
   banks: Bank[];
   accounts: Account[];
-  currencies: string[];
+  currencies: Currency[];
   groups: Group[];
   envelopes: Envelope[];
 }) {
   const { showToast, openSheet, closeSheet } = useShell();
   const router = useRouter();
+  const currencyCodes = currencies.map((c) => c.code);
   const bankById = new Map(banks.map((b) => [b.id, b.name]));
   const groupById = new Map(groups.map((g) => [g.id, g.name]));
   const fundEnvelopes = envelopes.filter((e) => e.kind === "fund");
   const spendableEnvelopes = envelopes.filter((e) => e.kind === "spendable");
+
+  // --- Currencies ---
+  const currencyFormRef = useRef<UpsertCurrencyInput>({
+    code: "",
+    symbol: "",
+    rate: 1,
+    decimals: 2,
+  });
+  function currencySheetFields(error?: string) {
+    return {
+      title: "Add currency",
+      error,
+      saveLabel: "Save",
+      onSave: () => void handleSaveCurrency(),
+      children: (
+        <CurrencyFields
+          initial={currencyFormRef.current}
+          formRef={currencyFormRef}
+        />
+      ),
+    };
+  }
+  function openCurrencySheet() {
+    currencyFormRef.current = { code: "", symbol: "", rate: 1, decimals: 2 };
+    openSheet(currencySheetFields());
+  }
+  async function handleSaveCurrency() {
+    const result = await upsertCurrency(currencyFormRef.current);
+    if (!result.ok) {
+      openSheet(currencySheetFields(result.reason));
+      return;
+    }
+    closeSheet();
+    showToast("Currency added.");
+    router.refresh();
+  }
 
   // --- Banks ---
   const bankNameRef = useRef("");
@@ -205,13 +316,22 @@ export function SetupGuide({
         <AccountFields
           initial={accountFormRef.current}
           banks={banks}
-          currencies={currencies}
+          currencies={currencyCodes}
           formRef={accountFormRef}
         />
       ),
     };
   }
   function openAccountSheet() {
+    if (currencyCodes.length === 0) {
+      openSheet({
+        title: "Add account",
+        saveLabel: "Add a currency first",
+        onSave: openCurrencySheet,
+        children: <Empty>Add a currency before you can add an account.</Empty>,
+      });
+      return;
+    }
     if (banks.length === 0) {
       openSheet({
         title: "Add account",
@@ -224,7 +344,7 @@ export function SetupGuide({
     accountFormRef.current = {
       bankId: banks[0].id,
       name: "",
-      currency: currencies[0] ?? "",
+      currency: currencyCodes[0] ?? "",
       liquidity: "liquid",
     };
     openSheet(accountSheetFields());
@@ -350,6 +470,30 @@ export function SetupGuide({
       >
         Setup
       </h1>
+
+      <Section
+        title="Currencies"
+        actions={
+          <button
+            type="button"
+            onClick={openCurrencySheet}
+            style={primaryButtonStyle}
+          >
+            + Add currency
+          </button>
+        }
+      >
+        {currencies.length === 0 ? (
+          <Empty>No currencies yet. Add one before adding an account.</Empty>
+        ) : (
+          currencies.map((c) => (
+            <Row key={c.code}>
+              {c.symbol} {c.code}{" "}
+              <span style={{ color: "#5B6661" }}>· {c.decimals} decimals</span>
+            </Row>
+          ))
+        )}
+      </Section>
 
       <Section
         title="Banks"
