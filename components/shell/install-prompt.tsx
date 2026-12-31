@@ -13,7 +13,10 @@ export function InstallPrompt() {
     useState<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
+    // Dev builds don't content-hash _next/static/ chunk URLs the way production
+    // does, so the service worker's cache-first strategy would serve stale JS
+    // across rebuilds. Only register it in production.
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 

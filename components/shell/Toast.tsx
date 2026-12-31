@@ -51,7 +51,7 @@ export function Toast({
           type="button"
           onClick={onUndo}
           style={{
-            minHeight: "40px",
+            minHeight: "44px",
             marginLeft: "6px",
             padding: "0 14px",
             border: 0,

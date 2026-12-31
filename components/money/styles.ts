@@ -35,6 +35,7 @@ export const labelStyle: CSSProperties = {
 export const primaryButtonStyle: CSSProperties = {
   border: 0,
   borderRadius: "999px",
+  minHeight: "44px",
   padding: "10px 18px",
   background: "#F2B544",
   color: "#1B1B1F",
