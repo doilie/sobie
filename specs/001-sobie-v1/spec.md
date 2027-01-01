@@ -17,6 +17,7 @@ Sobie is an envelope budgeting web app (PWA) for phone and desktop. v1 covers on
 | Spend | Spendable envelopes, per-day allowance, projection, rollover with confirm screen, add money, recent spending | Spending patterns |
 | Envelopes | Envelopes holding money in several accounts, pending (future) envelopes, moves between envelopes | |
 | Payroll budget | Payroll dates, income, budget items, sections, leftover to a spendable, move to actual, transfers checklist, budget lock | |
+| Advance budget | Budget items that stage payroll money in an Advance Budget envelope before it releases into a spendable on a schedule, and a spendable forecast that looks ahead to that release | |
 | Cards | Charges, installments, monthly repeats, Decide later, statements (billed + building up), allocate, mark as paid, per-payroll card budget, CSV export | Advance payments for installments |
 | Money | Accounts and funds views, multiple currencies with your own rates | Fetched exchange rates |
 | Account | Google sign-in, display name, time zone, export, optional import, sign out, delete account (30-day grace) | Shared household budgets with roles |
@@ -103,6 +104,20 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 2. **Given** a deleted account, **When** the user signs in on day 10, **Then** everything is restored; after day 30 they start fresh (AC-5).
 3. **Given** a returning user who already has at least one bank set up, **When** they sign in, **Then** they land on Spend, the app's home screen (AC-1).
 
+### User Story 6 - Advance budget envelopes (Priority: P3)
+
+As the owner, a budget item can target an Advance Budget envelope instead of a spendable directly, so a payroll's planned allocations don't all land in Spend at once; each advance-budgeted amount releases into its target spendable envelope on a schedule, and the spendable forecast looks ahead to that release before it arrives.
+
+**Why this priority**: Extends payroll budgeting (P3) with how a monthly payroll's money actually gets staged; the daily forecast (P2) needs to see it coming.
+
+**Independent Test**: Move a payroll to actual with a budget item targeting an Advance Budget envelope, confirm the money lands there and not in its eventual spendable; advance past the release date and confirm it moves into the target spendable and account; check the forecast sees it before release.
+
+**Acceptance Scenarios**:
+
+1. **Given** a payroll moved to actual with ₱7,500 budgeted to an Advance Budget envelope releasing into Daily after 15 days, **When** I check Daily right after moving to actual, **Then** Daily is unchanged and the Advance Budget envelope holds ₱7,500 (AB-1).
+2. **Given** that ₱7,500 is due to release on Jan 15, **When** today becomes Jan 15, **Then** it moves from the Advance Budget envelope into Daily in the same account (AB-2).
+3. **Given** ₱7,500 sitting in Advance Budget with 10 days left before release, **When** I open Spend, **Then** the forecast for the period it lands in includes that ₱7,500, net of anything already earmarked in that period's not-yet-moved budget, while today's per-day figure is unaffected (AB-3).
+
 ### Edge Cases
 
 - A cut-off on the 29th to 31st in a shorter month falls on the month's last day (CC-1).
@@ -116,6 +131,7 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 - Offline: screens say the app is offline and block saves.
 - A dropdown for picking an existing item (card, envelope, account, category, bank, budget item) with no text typed shows every option; typed text that matches nothing shows no options (UX-1).
 - Typing a category name that already exists, compared without regard to case or surrounding spaces, picks the existing category instead of creating a duplicate (UX-2).
+- A budget item can target an Advance Budget envelope only once that envelope already names its release target spendable envelope (AB-1).
 
 ## Requirements *(mandatory)*
 
@@ -156,6 +172,14 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 | PB-5 | A payroll's date can be changed by you when payday moves. | Changing Dec 30 to Dec 29 moves its availability and card coverage. |
 | PB-6 | Card bill items form the payroll's card budget, shared by all cards, covering charges up to each card's next cut-off. | Dec 15's budget covers charges until each card's first cut-off after Dec 15. |
 
+#### Advance budget
+
+| ID | Rule | Acceptance check |
+| --- | --- | --- |
+| AB-1 | A budget item can target an Advance Budget envelope instead of a spendable; moving to actual (PB-3) fills it the same way as any other target, without touching its eventual spendable destination. | Moving to actual with ₱7,500 budgeted to an Advance Budget envelope leaves the target spendable unchanged and the Advance Budget envelope holds ₱7,500. |
+| AB-2 | An Advance Budget envelope names the spendable envelope it releases into and a release offset in days from the triggering payroll date (default 15); once that date arrives, its balance per account moves into that spendable envelope in the same account. | ₱7,500 that entered on a Dec 30 payroll with a 15-day offset releases into Daily on Jan 14. |
+| AB-3 | The spendable forecast (SP-1) looks ahead one period at a time: a period's projected daily rate adds any Advance Budget money due to release within it, net of amounts already earmarked in that period's own not-yet-moved payroll budget; the current period's rate is unaffected by money not yet released. | ₱7,500 not yet released doesn't change today's per-day figure, but the period it lands in shows a higher projected per-day rate. |
+
 #### Cards
 
 | ID | Rule | Acceptance check |
@@ -193,7 +217,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 - **Household**: owns every record; one per Google user in v1.
 - **Account**: a bank account with a currency and a type (liquid, long-term, invested).
 - **Currency**: code, symbol, user-entered rate to pesos, decimals 0–3.
-- **Envelope**: spendable or fund, optionally pending until a start date; its money is keyed by (envelope, account).
+- **Envelope**: spendable, fund, or advance budget (names the spendable envelope it releases into and a release offset in days from the triggering payroll date), optionally pending until a start date; its money is keyed by (envelope, account).
 - **Payroll**: a date and income lines; locked once moved to actual.
 - **Budget item**: belongs to a payroll section; targets an envelope, a card bill (card budget) or a spendable.
 - **Credit card**: cut-off day and due offset.
