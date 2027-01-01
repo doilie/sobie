@@ -1,8 +1,5 @@
 import { AddMoneySheet } from "@/components/money/AddMoneySheet";
-import {
-  EnvelopesView,
-  type EnvelopeGroup,
-} from "@/components/money/EnvelopesView";
+import { StashView, type EnvelopeGroup } from "@/components/money/StashView";
 import { MoneyHero } from "@/components/money/MoneyHero";
 import { MoveMoneySheet } from "@/components/money/MoveMoneySheet";
 import type { HistoryEntry } from "@/components/more/history-list";
@@ -30,7 +27,7 @@ function formatDayLabel(dateISO: string, todayISO: string): string {
   }).format(new Date(dateISO));
 }
 
-export default async function EnvelopesPage() {
+export default async function StashPage() {
   const supabase = await createClient();
 
   const [
@@ -217,7 +214,7 @@ export default async function EnvelopesPage() {
           )}
         />
       </div>
-      <EnvelopesView groups={groups} />
+      <StashView groups={groups} />
     </div>
   );
 }

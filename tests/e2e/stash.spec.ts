@@ -17,7 +17,7 @@ test("moving money between envelopes debits one and credits the other, same acco
     await seedFundEnvelopePair(admin, householdId);
 
   try {
-    await page.goto(`${baseURL}/envelopes`);
+    await page.goto(`${baseURL}/stash`);
     await page.getByRole("button", { name: "Move money" }).click();
 
     const fromCombobox = page.getByRole("combobox", { name: "From envelope" });
@@ -59,7 +59,7 @@ test("moving more than the source envelope holds is refused (EN-2)", async ({
   await seedFundEnvelopePair(admin, householdId);
 
   try {
-    await page.goto(`${baseURL}/envelopes`);
+    await page.goto(`${baseURL}/stash`);
     await page.getByRole("button", { name: "Move money" }).click();
 
     const fromCombobox = page.getByRole("combobox", { name: "From envelope" });
@@ -89,9 +89,9 @@ test("moving more than the source envelope holds is refused (EN-2)", async ({
   }
 });
 
-// EN-1/SP-6: the Envelopes screen can add money to a fund envelope directly, no detour through
+// EN-1/SP-6: the Stash screen can add money to a fund envelope directly, no detour through
 // Spend required (T100).
-test("adding money from the Envelopes screen credits the chosen envelope and account (EN-1)", async ({
+test("adding money from the Stash screen credits the chosen envelope and account (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -99,7 +99,7 @@ test("adding money from the Envelopes screen credits the chosen envelope and acc
   const { accountId, envelopeId } = await seedFundEnvelope(admin, householdId);
 
   try {
-    await page.goto(`${baseURL}/envelopes`);
+    await page.goto(`${baseURL}/stash`);
     await page.getByRole("button", { name: "Add money" }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("25000");
     await page.getByRole("button", { name: "Save" }).click();
@@ -119,7 +119,7 @@ test("adding money from the Envelopes screen credits the chosen envelope and acc
   }
 });
 
-// EN-1: a fund row on the Envelopes screen opens a list of its expenses (money that left it) - money
+// EN-1: a fund row on the Stash screen opens a list of its expenses (money that left it) - money
 // added in isn't an expense, so it's left out (T102).
 test("tapping a fund shows its expenses, not money added in (EN-1)", async ({
   page,
@@ -154,7 +154,7 @@ test("tapping a fund shows its expenses, not money added in (EN-1)", async ({
     .throwOnError();
 
   try {
-    await page.goto(`${baseURL}/envelopes`);
+    await page.goto(`${baseURL}/stash`);
     await page.getByRole("button", { name: "Emergency" }).click();
     await expect(page.getByRole("dialog")).toContainText("Car repair");
     await expect(page.getByRole("dialog")).not.toContainText(

@@ -18,7 +18,7 @@ export type EnvelopeGroup = {
   envelopes: EnvelopeRow[];
 };
 
-export function EnvelopesView({ groups }: { groups: EnvelopeGroup[] }) {
+export function StashView({ groups }: { groups: EnvelopeGroup[] }) {
   const { openSheet, closeSheet } = useShell();
 
   function openExpenses(envelope: EnvelopeRow) {
@@ -50,7 +50,7 @@ export function EnvelopesView({ groups }: { groups: EnvelopeGroup[] }) {
           margin: 0,
         }}
       >
-        Envelopes
+        Stash
       </h1>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
