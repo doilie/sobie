@@ -234,9 +234,9 @@ The prototype is the visual reference. Below 900 px wide navigation is a bottom 
 | Screen | Holds | Main actions |
 | --- | --- | --- |
 | Sign in | Logo, Continue with Google | Sign in |
-| Spend | Spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending, roll over |
+| Spend | Spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending |
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
-| Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist | Edit amounts, add item, reorder sections, move to actual |
+| Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist, a rollover confirm screen when a spending period just ended | Edit amounts, add item, reorder sections, move to actual, roll over, add payday (when none is set yet) |
 | Accounts | Totals by liquidity, accounts grouped by bank | Add bank, add account |
 | Envelopes | Per-day spendable hero with mood mascot and projection, totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as plain subtotal lines, four action icons per fund row, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense, move (between the fund's own accounts, or to another envelope), view transactions - all four scoped to the fund row's own envelope, plus the screen-wide add money, add expense and move between envelopes, add payday (when none is set yet) |
 | More | History, Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |

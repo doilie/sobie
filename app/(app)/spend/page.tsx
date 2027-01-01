@@ -8,34 +8,13 @@ import {
   type RecentSpendingDay,
 } from "@/components/spend/recent-spending";
 import {
-  RolloverSheet,
-  type RolloverLineDisplay,
-} from "@/components/spend/rollover-sheet";
-import {
   envelopeAccountBreakdown,
   envelopeBalance,
   type Transaction as LedgerTransaction,
 } from "@/lib/engine/ledger";
 import { formatMoney, type Money } from "@/lib/engine/money";
-import {
-  buildSpendingPeriods,
-  currentPeriod,
-  isEnvelopePending,
-  type SpendingPeriod,
-} from "@/lib/engine/periods";
-import {
-  planRollover,
-  type SpendableEnvelope as RolloverEnvelope,
-} from "@/lib/engine/rollover";
+import { isEnvelopePending } from "@/lib/engine/periods";
 import { createClient } from "@/lib/supabase/server";
-
-function formatPeriodLabel(period: SpendingPeriod): string {
-  const fmt = new Intl.DateTimeFormat("en-PH", {
-    month: "short",
-    day: "numeric",
-  });
-  return `${fmt.format(new Date(period.start))} – ${fmt.format(new Date(period.end))}`;
-}
 
 function formatDayLabel(dateISO: string, todayISO: string): string {
   if (dateISO === todayISO) return "Today";
@@ -59,15 +38,12 @@ export default async function SpendPage() {
     { data: transactions },
     { data: accounts },
     { data: currencies },
-    { data: payrolls },
     { data: categories },
     { data: allEnvelopes },
   ] = await Promise.all([
     supabase
       .from("envelopes")
-      .select(
-        "id, name, kind, starts_on, rolls_into_envelope_id, rolls_into_account_id",
-      )
+      .select("id, name, kind, starts_on")
       .eq("kind", "spendable"),
     supabase
       .from("transactions")
@@ -78,10 +54,9 @@ export default async function SpendPage() {
     supabase
       .from("currencies")
       .select("code, symbol, rate_to_base_micro, decimals"),
-    supabase.from("payrolls").select("pay_date").order("pay_date"),
     supabase.from("categories").select("id, name").order("name"),
-    // A rollover target (rolls_into_envelope_id) can be any envelope, not just a spendable one,
-    // so its display name needs this unfiltered lookup rather than the spendable-only query above.
+    // Adding money (SP-6/EN-1) can target any envelope, fund included, not only a spendable
+    // one, so the add-transaction sheet's "Add money" mode needs this unfiltered lookup.
     supabase.from("envelopes").select("id, name"),
   ]);
 
@@ -92,9 +67,6 @@ export default async function SpendPage() {
   }));
   const currencyByCode = new Map((currencies ?? []).map((c) => [c.code, c]));
   const accountById = new Map((accounts ?? []).map((a) => [a.id, a]));
-  const envelopeNameById = new Map(
-    (allEnvelopes ?? []).map((e) => [e.id, e.name]),
-  );
   const phpMeta = currencyByCode.get("PHP");
   const money = (amountMinor: number) =>
     phpMeta
@@ -139,73 +111,6 @@ export default async function SpendPage() {
       pending,
       startsOnLabel: startsOn,
     });
-  }
-
-  const periods = buildSpendingPeriods(
-    (payrolls ?? []).map((p) => ({ date: p.pay_date })),
-    today,
-  );
-
-  // The per-day forecast hero moved to the Envelopes screen (T111, SP-1); Spend keeps just
-  // enough of the period check to still know whether a Rollover action should be offered below.
-  let period: SpendingPeriod | null = null;
-  try {
-    period = currentPeriod(periods, today);
-  } catch {
-    period = null;
-  }
-
-  // SP-3/SP-4: rollover targets the period that just ended, offered once today has moved into a
-  // new one - periods are built contiguously, so that's simply the entry right before the
-  // current one in the same sorted array.
-  let rollover: {
-    periodId: string;
-    periodLabel: string;
-    plan: ReturnType<typeof planRollover>;
-    lines: RolloverLineDisplay[];
-  } | null = null;
-  if (period) {
-    const currentIndex = periods.findIndex((p) => p.start === period.start);
-    const previousPeriod = currentIndex > 0 ? periods[currentIndex - 1] : null;
-    if (previousPeriod) {
-      const { data: existingRollover } = await supabase
-        .from("rollovers")
-        .select("id")
-        .eq("period_end", previousPeriod.end)
-        .maybeSingle();
-      if (!existingRollover) {
-        const rolloverEnvelopes: RolloverEnvelope[] = (envelopes ?? []).map(
-          (e) => ({
-            id: e.id,
-            rollsIntoEnvelopeId: e.rolls_into_envelope_id,
-            rollsIntoAccountId: e.rolls_into_account_id,
-            accountBalances: envelopeAccountBreakdown(e.id, ledgerTransactions),
-          }),
-        );
-        const plan = planRollover(previousPeriod, rolloverEnvelopes);
-        if (plan.lines.length > 0) {
-          rollover = {
-            periodId: previousPeriod.end,
-            periodLabel: formatPeriodLabel(previousPeriod),
-            plan,
-            lines: plan.lines.map((line) => {
-              const fromEnvelope =
-                envelopeNameById.get(line.envelopeId) ?? line.envelopeId;
-              const toEnvelope =
-                envelopeNameById.get(line.toEnvelopeId) ?? line.toEnvelopeId;
-              const fromAccount =
-                accountById.get(line.accountId)?.name ?? line.accountId;
-              const toAccount =
-                accountById.get(line.toAccountId)?.name ?? line.toAccountId;
-              return {
-                label: `${fromEnvelope} (${fromAccount}) \u2192 ${toEnvelope} (${toAccount})`,
-                amountFormatted: formatAnyMoney(line.amount),
-              };
-            }),
-          };
-        }
-      }
-    }
   }
 
   // Recent spending previews the spendable envelopes' own activity, newest first, capped to a
@@ -280,16 +185,6 @@ export default async function SpendPage() {
           )}
         />
       </div>
-      {rollover && (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <RolloverSheet
-            periodId={rollover.periodId}
-            periodLabel={rollover.periodLabel}
-            plan={rollover.plan}
-            lines={rollover.lines}
-          />
-        </div>
-      )}
       <EnvelopeTiles envelopes={tiles} />
       <RecentSpending days={recentDays} />
     </div>
