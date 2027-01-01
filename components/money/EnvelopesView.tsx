@@ -556,6 +556,96 @@ export function EnvelopesView({
     showToast("Money moved.");
   }
 
+  // T117: one row renderer shared by the fund groups and the Spendable section below, so both
+  // kinds of envelope get the same four action icons (previously spendable rows had none, T110,
+  // leaving a brand-new spendable envelope with no direct way to add to it).
+  function renderEnvelopeRow(envelope: EnvelopeRow) {
+    const moveDisabled =
+      (envelope.accounts.length === 0 || accounts.length < 2) &&
+      allEnvelopes.every((e) => e.id === envelope.id);
+    return (
+      <div
+        key={envelope.id}
+        style={{ display: "flex", flexDirection: "column", gap: "6px" }}
+      >
+        <div
+          style={{
+            ...cardStyle,
+            padding: "14px 16px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "10px",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "2px",
+              minWidth: 0,
+            }}
+          >
+            <span style={{ fontWeight: 600 }}>{envelope.name}</span>
+            <span style={{ fontWeight: 700 }}>{envelope.formattedBalance}</span>
+          </div>
+          <div style={{ display: "flex", gap: "6px" }}>
+            <IconButton
+              label={`Add money \u00b7 ${envelope.name}`}
+              onClick={() => openEnvelopeAmountSheet(envelope, "add_money")}
+            >
+              <AddMoneyIcon />
+            </IconButton>
+            <IconButton
+              label={`Add expense \u00b7 ${envelope.name}`}
+              onClick={() => openEnvelopeAmountSheet(envelope, "spend")}
+            >
+              <AddExpenseIcon />
+            </IconButton>
+            <IconButton
+              label={`Move money \u00b7 ${envelope.name}`}
+              disabled={moveDisabled}
+              onClick={() => openMoveSheet(envelope)}
+            >
+              <MoveIcon />
+            </IconButton>
+            <IconButton
+              label={`View transactions \u00b7 ${envelope.name}`}
+              onClick={() => openDetail(envelope)}
+            >
+              <ViewTransactionsIcon />
+            </IconButton>
+          </div>
+        </div>
+        {envelope.accounts.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "4px",
+              paddingLeft: "6px",
+            }}
+          >
+            {envelope.accounts.map((account) => (
+              <div
+                key={account.accountId}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  fontSize: "13px",
+                  color: "#5B6661",
+                }}
+              >
+                <span>{account.accountName}</span>
+                <span>{account.formattedBalance}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // T112: View transactions drops T105's per-account table (redundant now that accounts are
   // always visible as plain lines in the listing) and shows only the transaction list.
   function openDetail(envelope: EnvelopeRow) {
@@ -590,66 +680,16 @@ export function EnvelopesView({
         Envelopes
       </h1>
 
-      {/* T110: spendable envelopes are read-only here - no detail sheet, no per-account
-          actions. Adding money or logging an expense against one still goes through this
-          screen's Add money/Add expense buttons above. T116 moved this section to always be
-          the first envelope group/section on the screen, ahead of the fund groups below. */}
+      {/* T110 added this section read-only; T117 gave its rows the same four action icons as
+          fund rows below, so a brand-new spendable envelope has a direct way to add to it. T116
+          moved this section to always be the first envelope group/section, ahead of the fund
+          groups. */}
       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
         <h2 style={{ fontSize: "15px", fontWeight: 700, margin: 0 }}>
           Spendable · {spendableTotal}
         </h2>
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {spendableEnvelopes.map((envelope) => (
-            <div
-              key={envelope.id}
-              style={{
-                ...cardStyle,
-                padding: "14px 16px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "6px",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: "10px",
-                }}
-              >
-                <span style={{ fontWeight: 600 }}>{envelope.name}</span>
-                <span style={{ fontWeight: 700 }}>
-                  {envelope.formattedBalance}
-                </span>
-              </div>
-              {envelope.accounts.length > 0 && (
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "4px",
-                  }}
-                >
-                  {envelope.accounts.map((account) => (
-                    <div
-                      key={account.accountId}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        fontSize: "13px",
-                        color: "#5B6661",
-                        paddingLeft: "6px",
-                      }}
-                    >
-                      <span>{account.accountName}</span>
-                      <span>{account.formattedBalance}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+          {spendableEnvelopes.map(renderEnvelopeRow)}
           {spendableEnvelopes.length === 0 && (
             <p style={{ color: "#5B6661" }}>No spendable envelopes yet.</p>
           )}
@@ -668,102 +708,7 @@ export function EnvelopesView({
             <div
               style={{ display: "flex", flexDirection: "column", gap: "10px" }}
             >
-              {group.envelopes.map((envelope) => {
-                const moveDisabled =
-                  (envelope.accounts.length === 0 || accounts.length < 2) &&
-                  allEnvelopes.every((e) => e.id === envelope.id);
-                return (
-                  <div
-                    key={envelope.id}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "6px",
-                    }}
-                  >
-                    <div
-                      style={{
-                        ...cardStyle,
-                        padding: "14px 16px",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "10px",
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "2px",
-                          minWidth: 0,
-                        }}
-                      >
-                        <span style={{ fontWeight: 600 }}>{envelope.name}</span>
-                        <span style={{ fontWeight: 700 }}>
-                          {envelope.formattedBalance}
-                        </span>
-                      </div>
-                      <div style={{ display: "flex", gap: "6px" }}>
-                        <IconButton
-                          label={`Add money \u00b7 ${envelope.name}`}
-                          onClick={() =>
-                            openEnvelopeAmountSheet(envelope, "add_money")
-                          }
-                        >
-                          <AddMoneyIcon />
-                        </IconButton>
-                        <IconButton
-                          label={`Add expense \u00b7 ${envelope.name}`}
-                          onClick={() =>
-                            openEnvelopeAmountSheet(envelope, "spend")
-                          }
-                        >
-                          <AddExpenseIcon />
-                        </IconButton>
-                        <IconButton
-                          label={`Move money \u00b7 ${envelope.name}`}
-                          disabled={moveDisabled}
-                          onClick={() => openMoveSheet(envelope)}
-                        >
-                          <MoveIcon />
-                        </IconButton>
-                        <IconButton
-                          label={`View transactions \u00b7 ${envelope.name}`}
-                          onClick={() => openDetail(envelope)}
-                        >
-                          <ViewTransactionsIcon />
-                        </IconButton>
-                      </div>
-                    </div>
-                    {envelope.accounts.length > 0 && (
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "4px",
-                          paddingLeft: "6px",
-                        }}
-                      >
-                        {envelope.accounts.map((account) => (
-                          <div
-                            key={account.accountId}
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              fontSize: "13px",
-                              color: "#5B6661",
-                            }}
-                          >
-                            <span>{account.accountName}</span>
-                            <span>{account.formattedBalance}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {group.envelopes.map(renderEnvelopeRow)}
             </div>
           </div>
         ))}
