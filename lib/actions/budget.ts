@@ -342,14 +342,16 @@ type TransferRow = {
 async function loadPayrollBudget(
   supabase: SupabaseClient,
   payrollId: string,
-): Promise<{ income: IncomeLine[]; items: BudgetItem[] }> {
-  const [{ data: income }, { data: sections }] = await Promise.all([
-    supabase
-      .from("payroll_income")
-      .select("amount, account_id")
-      .eq("payroll_id", payrollId),
-    supabase.from("budget_sections").select("id").eq("payroll_id", payrollId),
-  ]);
+): Promise<{ income: IncomeLine[]; items: BudgetItem[]; payDate: string }> {
+  const [{ data: income }, { data: sections }, { data: payroll }] =
+    await Promise.all([
+      supabase
+        .from("payroll_income")
+        .select("amount, account_id")
+        .eq("payroll_id", payrollId),
+      supabase.from("budget_sections").select("id").eq("payroll_id", payrollId),
+      supabase.from("payrolls").select("pay_date").eq("id", payrollId).single(),
+    ]);
 
   const sectionIds = (sections ?? []).map((s) => s.id);
   const { data: items } =
@@ -373,7 +375,28 @@ async function loadPayrollBudget(
       targetEnvelopeId: i.target_envelope_id,
       accountId: i.account_id,
     })),
+    payDate: payroll!.pay_date,
   };
+}
+
+// FS-1: a future_spendable-targeting item's envelope names its own release_offset_days - fetched
+// here so planMoveToActual can stamp each such fill's planned release_on (payDate + that many
+// days) without needing to know envelope kinds itself.
+async function futureSpendableOffsetDays(
+  supabase: SupabaseClient,
+  envelopeIds: string[],
+): Promise<Record<string, number>> {
+  if (envelopeIds.length === 0) return {};
+  const { data } = await supabase
+    .from("envelopes")
+    .select("id, release_offset_days")
+    .in("id", envelopeIds)
+    .eq("kind", "future_spendable");
+  const map: Record<string, number> = {};
+  for (const row of data ?? []) {
+    if (row.release_offset_days !== null) map[row.id] = row.release_offset_days;
+  }
+  return map;
 }
 
 const moveToActualSchema = z.object({
@@ -444,7 +467,10 @@ export async function moveToActual(
   const lockReason = await payrollLockReason(supabase, payrollId);
   if (lockReason) return { ok: false, reason: lockReason };
 
-  const { income, items } = await loadPayrollBudget(supabase, payrollId);
+  const { income, items, payDate } = await loadPayrollBudget(
+    supabase,
+    payrollId,
+  );
   let cardBudgetIds: Record<string, string>;
   try {
     cardBudgetIds = await cardBudgetEnvelopeIds(
@@ -455,12 +481,20 @@ export async function moveToActual(
   } catch (error) {
     return { ok: false, reason: (error as Error).message };
   }
+  const futureSpendableIds = await futureSpendableOffsetDays(
+    supabase,
+    items
+      .filter((i) => i.targetKind === "future_spendable" && i.targetEnvelopeId)
+      .map((i) => i.targetEnvelopeId as string),
+  );
   const plan = planMoveToActual(
     income,
     items,
     leftoverEnvelopeId,
     leftoverAccountId,
     cardBudgetIds,
+    payDate,
+    futureSpendableIds,
   );
   const totalIncome = income.reduce((sum, i) => sum + i.amount.amountMinor, 0);
   const totalItems = items.reduce((sum, i) => sum + i.amount.amountMinor, 0);
@@ -485,6 +519,7 @@ export async function moveToActual(
         kind: "payroll_fill",
         description: "Move to actual",
         link_id: payrollId,
+        release_on: fill.releaseOn ?? null,
       })),
     );
     if (error) return { ok: false, reason: error.message };

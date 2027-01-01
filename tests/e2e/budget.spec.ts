@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   deleteTestUser,
+  seedFutureSpendableBudgetItem,
   seedPendingRollover,
   seedOpenPayroll,
   signInNewUser,
@@ -62,6 +63,41 @@ test("rolling over a closed period moves its leftover into the target envelope (
     expect(fromRow?.amount).toBe(-fundedAmountMinor);
     expect(toRow?.amount).toBe(fundedAmountMinor);
     expect(toRow?.account_id).toBe(accountId);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// FS-1: moving a payroll to actual stamps a future_spendable-targeting fill's planned release
+// date (payroll's pay_date + the envelope's release_offset_days) - the forecast (FS-3, T124)
+// reads this; release itself stays manual (T123), this transaction column is never a trigger.
+test("moving to actual stamps a future_spendable fill's planned release date (FS-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { futureSpendableEnvelopeId, payDate } =
+    await seedFutureSpendableBudgetItem(admin, householdId);
+
+  try {
+    await page.goto(`${baseURL}/budget`);
+    await page.getByRole("button", { name: "Move to actual" }).click();
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByRole("status")).toContainText("Moved to actual.");
+
+    const { data: fill } = await admin
+      .from("transactions")
+      .select("amount, release_on")
+      .eq("household_id", householdId)
+      .eq("envelope_id", futureSpendableEnvelopeId)
+      .single();
+    expect(fill?.amount).toBe(75_000);
+    const expectedReleaseOn = new Date(
+      new Date(payDate).getTime() + 15 * 86_400_000,
+    )
+      .toISOString()
+      .slice(0, 10);
+    expect(fill?.release_on).toBe(expectedReleaseOn);
   } finally {
     await deleteTestUser(admin, userId);
   }
