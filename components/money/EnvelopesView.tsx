@@ -48,6 +48,7 @@ type EnvelopeAmountFormState = {
   mode: Mode;
   accountId: string;
   amountText: string;
+  descriptionText: string;
 };
 
 type MoveTab = "accounts" | "envelope";
@@ -113,11 +114,14 @@ const iconProps = {
   strokeLinejoin: "round",
 } as const;
 
+// T118: a bare +/- in a circle read too much like increment/decrement controls - an arrow
+// pointing into the envelope (money in) vs. out of it (money out) says what the action actually
+// does at a glance, and matches the deposit/withdrawal convention most banking apps already use.
 function AddMoneyIcon() {
   return (
     <svg {...iconProps}>
       <circle cx="12" cy="12" r="9" />
-      <path d="M12 8v8M8 12h8" />
+      <path d="M12 16V7M8 11l4-4 4 4" />
     </svg>
   );
 }
@@ -126,7 +130,7 @@ function AddExpenseIcon() {
   return (
     <svg {...iconProps}>
       <circle cx="12" cy="12" r="9" />
-      <path d="M8 12h8" />
+      <path d="M12 8v9M8 13l4 4 4-4" />
     </svg>
   );
 }
@@ -203,6 +207,18 @@ function EnvelopeAmountFields({
           defaultValue={initial.amountText}
           onChange={(e) => {
             formRef.current.amountText = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Description
+        <input
+          style={inputStyle}
+          type="text"
+          maxLength={200}
+          defaultValue={initial.descriptionText}
+          onChange={(e) => {
+            formRef.current.descriptionText = e.target.value;
           }}
         />
       </label>
@@ -359,6 +375,7 @@ export function EnvelopesView({
     mode: "add_money",
     accountId: "",
     amountText: "",
+    descriptionText: "",
   });
   const moveFormRef = useRef<MoveFormState>({
     tab: "accounts",
@@ -386,6 +403,7 @@ export function EnvelopesView({
       mode,
       accountId,
       amountText: prior.amountText,
+      descriptionText: prior.descriptionText,
     };
     openSheet({
       title: envelope.name,
@@ -404,7 +422,8 @@ export function EnvelopesView({
   }
 
   async function handleEnvelopeAmountSave(envelope: EnvelopeRow) {
-    const { mode, accountId, amountText } = envelopeAmountFormRef.current;
+    const { mode, accountId, amountText, descriptionText } =
+      envelopeAmountFormRef.current;
     const amountMajor = Number(amountText);
     if (!accountId || !Number.isFinite(amountMajor) || amountMajor <= 0) {
       openEnvelopeAmountSheet(
@@ -417,6 +436,7 @@ export function EnvelopesView({
     const account = accounts.find((a) => a.id === accountId);
     const decimals = account ? (currencyDecimals[account.currency] ?? 2) : 2;
     const amountMinor = Math.round(amountMajor * 10 ** decimals);
+    const description = descriptionText.trim() || undefined;
 
     const result =
       mode === "add_money"
@@ -425,12 +445,14 @@ export function EnvelopesView({
             accountId,
             amountMinor,
             occurredAt: today(),
+            description,
           })
         : await logSpend({
             envelopeId: envelope.id,
             accountId,
             amountMinor,
             occurredAt: today(),
+            description,
           });
     if (!result.ok) {
       openEnvelopeAmountSheet(envelope, mode, result.reason);
