@@ -30,6 +30,13 @@ Conventions: `Money = { amountMinor: number; currency: string }`. Every function
 | `isEnvelopePending` | `(envelope: {startsOn?: ISODate}, today: ISODate) => boolean` | SP-2 |
 | `perDayAllowance` | `(spendableEnvelopes: {balance: Money; pending: boolean}[], period: SpendingPeriod, today: ISODate) => Money` | SP-1 |
 | `mood` | `(perDay: Money, threshold: Money) => 'happy' \| 'worried'` | SP-7 |
+| `projectedAllowance` | `(period: SpendingPeriod, baselineTotal: Money, pendingReleases: {releaseOn: ISODate; amount: Money}[], notYetMovedBudget: Money) => Money` — sums `pendingReleases` whose `releaseOn` falls within `period`, adds to `baselineTotal`, subtracts `notYetMovedBudget`, divides by the period's day count (no "days left from today" discount - the whole period is still ahead) | FS-3 |
+
+## `future-spendable.ts`
+
+| Function | Signature | Rule IDs |
+| --- | --- | --- |
+| `planRelease` | `(envelopeId: string, releaseTargetEnvelopeId: string, occurredOn: ISODateTime, lines: { accountId: string; amount: Money; toAccountId: string }[]) => LedgerWrite[]` (pure preview; one negative/positive pair per line, same shape as `rollover.ts`'s `applyRollover` output) | FS-2 |
 
 ## `rollover.ts`
 
@@ -44,7 +51,7 @@ Conventions: `Money = { amountMinor: number; currency: string }`. Every function
 | --- | --- | --- |
 | `leftover` | `(income: Money[], items: BudgetItem[]) => Money` | PB-2 |
 | `isPayrollLocked` | `(payroll: {movedAt?: ISODateTime}) => boolean` | PB-4, VI |
-| `planMoveToActual` | `(payroll: Payroll, items: BudgetItem[], leftoverEnvelopeId: string) => { envelopeFills: EnvelopeFill[]; transfers: Transfer[] }` | PB-2, PB-3 |
+| `planMoveToActual` | `(payroll: Payroll, items: BudgetItem[], leftoverEnvelopeId: string, leftoverAccountId: string, cardBudgetEnvelopeIds?, futureSpendableOffsetDays?: Record<envelopeId, number>) => { envelopeFills: EnvelopeFill[]; transfers: Transfer[] }` — a fill whose `envelopeId` is a key in `futureSpendableOffsetDays` gets `EnvelopeFill.releaseOn = payroll.payDate + that many days` (FS-1) | PB-2, PB-3, FS-1 |
 | `cardCoverageWindow` | `(payrollDate: ISODate, nextPayrollDate: ISODate, cardCutoffDay: number) => { from: ISODate; to: ISODate }` | PB-6 |
 
 ## `cards.ts`
