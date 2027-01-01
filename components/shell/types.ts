@@ -1,12 +1,13 @@
 export type TabKey =
-  "spend" | "cards" | "budget" | "accounts" | "envelopes" | "more";
+  "spend" | "cards" | "budget" | "accounts" | "stash" | "more";
 
 export type Tab = { key: TabKey; label: string; d: string };
 
 // Icon paths copied from the prototype's `icons` map (project/Main.dc.html) so the shell
-// matches it exactly, not an approximation - except "envelopes", which the prototype never had
-// as its own tab (T103 split it out of the combined Money tab), so its icon is a plain envelope
-// glyph in the same minimal outline style, not a prototype copy.
+// matches it exactly, not an approximation - except "stash", which the prototype never had
+// as its own tab (T103 split it out of the combined Money tab, originally labeled "Envelopes";
+// T104 renamed it to "Stash"), so its icon is a plain envelope glyph in the same minimal
+// outline style, not a prototype copy.
 export const TABS: Tab[] = [
   {
     key: "spend",
@@ -25,8 +26,8 @@ export const TABS: Tab[] = [
     d: "M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18",
   },
   {
-    key: "envelopes",
-    label: "Envelopes",
+    key: "stash",
+    label: "Stash",
     d: "M3 6h18v12H3zM3 7l9 6 9-6",
   },
   {

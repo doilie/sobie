@@ -1,12 +1,11 @@
+import { AddExpenseSheet } from "@/components/money/AddExpenseSheet";
 import { AddMoneySheet } from "@/components/money/AddMoneySheet";
-import {
-  EnvelopesView,
-  type EnvelopeGroup,
-} from "@/components/money/EnvelopesView";
+import { StashView, type EnvelopeGroup } from "@/components/money/StashView";
 import { MoneyHero } from "@/components/money/MoneyHero";
 import { MoveMoneySheet } from "@/components/money/MoveMoneySheet";
 import type { HistoryEntry } from "@/components/more/history-list";
 import {
+  envelopeAccountBreakdown,
   envelopeBalance,
   moneyTabTotals,
   type Account as LedgerAccount,
@@ -30,7 +29,7 @@ function formatDayLabel(dateISO: string, todayISO: string): string {
   }).format(new Date(dateISO));
 }
 
-export default async function EnvelopesPage() {
+export default async function StashPage() {
   const supabase = await createClient();
 
   const [
@@ -117,11 +116,11 @@ export default async function EnvelopesPage() {
       byLiquidity.invested.amountMinor,
   );
 
-  // EN-1: "a summary of the expenses" means money that left the envelope (amount < 0) - money
-  // added in isn't an expense, so it's excluded from this list.
+  // T105: a tapped envelope's pop-up shows every transaction, not just money that left it -
+  // broadened from T102's expenses-only list per a staging test-plan note.
   const envelopeRow = (e: (typeof fundEnvelopes)[number]) => {
-    const expenses: HistoryEntry[] = (transactions ?? [])
-      .filter((t) => t.envelope_id === e.id && t.amount < 0)
+    const envelopeTransactions: HistoryEntry[] = (transactions ?? [])
+      .filter((t) => t.envelope_id === e.id)
       .sort(
         (a, b) =>
           b.occurred_at.localeCompare(a.occurred_at) ||
@@ -143,17 +142,35 @@ export default async function EnvelopesPage() {
           amountFormatted: meta
             ? formatMoney({ amountMinor: t.amount, currency: t.currency }, meta)
             : String(t.amount),
-          negative: true,
+          negative: t.amount < 0,
           searchText: [t.description, categoryName, account?.name]
             .filter(Boolean)
             .join(" ")
             .toLowerCase(),
         };
       });
+    // The per-account breakdown a fund envelope's subtext used to show (pre-T102) returns in a
+    // clickable table (T105), so each account's own-currency balance can be tapped straight into
+    // an add-money/add-expense sheet for that specific envelope+account.
+    const accountBreakdown = envelopeAccountBreakdown(e.id, ledgerTransactions)
+      .map(({ accountId, amount }) => {
+        const account = accountById.get(accountId);
+        const meta = currencyByCode.get(amount.currency);
+        return {
+          accountId,
+          accountName: account?.name ?? "",
+          currency: amount.currency,
+          formattedBalance: meta
+            ? formatMoney(amount, meta)
+            : String(amount.amountMinor),
+        };
+      })
+      .sort((a, b) => a.accountName.localeCompare(b.accountName));
     return {
       id: e.id,
       name: e.name,
-      expenses,
+      transactions: envelopeTransactions,
+      accounts: accountBreakdown,
       formattedBalance: money(
         envelopeBalance(e.id, ledgerTransactions, rates).amountMinor,
       ),
@@ -216,8 +233,24 @@ export default async function EnvelopesPage() {
             (currencies ?? []).map((c) => [c.code, c.decimals]),
           )}
         />
+        <AddExpenseSheet
+          envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
+          accounts={(accounts ?? []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            currency: a.currency,
+          }))}
+          currencyDecimals={Object.fromEntries(
+            (currencies ?? []).map((c) => [c.code, c.decimals]),
+          )}
+        />
       </div>
-      <EnvelopesView groups={groups} />
+      <StashView
+        groups={groups}
+        currencyDecimals={Object.fromEntries(
+          (currencies ?? []).map((c) => [c.code, c.decimals]),
+        )}
+      />
     </div>
   );
 }
