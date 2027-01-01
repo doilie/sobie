@@ -232,12 +232,25 @@ export async function createEnvelopeGroup(
   return { ok: true, group: data };
 }
 
-const createEnvelopeSchema = z.object({
-  groupId: z.string().uuid().nullable(),
-  name: z.string().trim().min(1, "Enter an envelope name.").max(60),
-  kind: z.enum(["spendable", "fund", "cc_payment", "card_budget"]),
-  startsOn: z.string().trim().nullable(),
-});
+const createEnvelopeSchema = z
+  .object({
+    groupId: z.string().uuid().nullable(),
+    name: z.string().trim().min(1, "Enter an envelope name.").max(60),
+    kind: z.enum([
+      "spendable",
+      "fund",
+      "cc_payment",
+      "card_budget",
+      "future_spendable",
+    ]),
+    startsOn: z.string().trim().nullable(),
+    releaseTargetEnvelopeId: z.string().uuid().optional(),
+    releaseOffsetDays: z.number().int().min(0).optional(),
+  })
+  .refine((v) => v.kind !== "future_spendable" || !!v.releaseTargetEnvelopeId, {
+    message: "Choose which spendable envelope this releases into.",
+    path: ["releaseTargetEnvelopeId"],
+  });
 
 export type CreateEnvelopeInput = z.infer<typeof createEnvelopeSchema>;
 
@@ -245,6 +258,8 @@ type CreateEnvelopeResult =
   | { ok: true; envelope: { id: string; name: string } }
   | { ok: false; reason: string };
 
+// FS-1: a future_spendable envelope also names its release target and offset (default 15 days
+// when not given) - both null for every other kind, same as the DB constraint requires.
 export async function createEnvelope(
   input: CreateEnvelopeInput,
 ): Promise<CreateEnvelopeResult> {
@@ -252,7 +267,9 @@ export async function createEnvelope(
   if (!parsed.success) {
     return { ok: false, reason: parsed.error.issues[0].message };
   }
-  const { groupId, name, kind, startsOn } = parsed.data;
+  const { groupId, name, kind, startsOn, releaseTargetEnvelopeId } =
+    parsed.data;
+  const isFutureSpendable = kind === "future_spendable";
   const supabase = await createClient();
   const householdId = await currentHouseholdId(supabase);
 
@@ -264,6 +281,12 @@ export async function createEnvelope(
       name,
       kind,
       starts_on: startsOn || null,
+      release_target_envelope_id: isFutureSpendable
+        ? releaseTargetEnvelopeId
+        : null,
+      release_offset_days: isFutureSpendable
+        ? (parsed.data.releaseOffsetDays ?? 15)
+        : null,
     })
     .select("id, name")
     .single();

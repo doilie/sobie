@@ -3,6 +3,7 @@ import {
   BudgetBoard,
   type BudgetItemRow,
   type BudgetSectionRow,
+  type FutureSpendableEnvelopeRow,
   type IncomeLineRow,
   type PayrollOption,
   type TransferRow,
@@ -103,7 +104,9 @@ export default async function BudgetPage({
     supabase.from("accounts").select("id, name, currency"),
     supabase
       .from("envelopes")
-      .select("id, name, kind, rolls_into_envelope_id, rolls_into_account_id"),
+      .select(
+        "id, name, kind, rolls_into_envelope_id, rolls_into_account_id, release_target_envelope_id, release_offset_days",
+      ),
     supabase.from("currencies").select("code, symbol, decimals"),
     supabase
       .from("transfers")
@@ -195,6 +198,27 @@ export default async function BudgetPage({
       currency: t.currency,
     }),
   );
+  // FS-1/FS-2: this screen, not Envelopes, is where a Future Spendable envelope's balance and
+  // Release action live - same as card_budget envelopes surface on Cards, not Envelopes.
+  const futureSpendableEnvelopes: FutureSpendableEnvelopeRow[] = (
+    envelopes ?? []
+  )
+    .filter((e) => e.kind === "future_spendable")
+    .map((e) => {
+      const balances = envelopeAccountBreakdown(e.id, ledgerTransactions)
+        .filter((b) => b.amount.amountMinor > 0)
+        .map((b) => ({
+          accountId: b.accountId,
+          accountName: accountNameById.get(b.accountId) ?? b.accountId,
+          amountMinor: b.amount.amountMinor,
+        }));
+      return {
+        id: e.id,
+        name: e.name,
+        totalMinor: balances.reduce((sum, b) => sum + b.amountMinor, 0),
+        balances,
+      };
+    });
   const periods = buildSpendingPeriods(
     payrolls.map((p) => ({ date: p.pay_date })),
     today,
@@ -300,6 +324,7 @@ export default async function BudgetPage({
           name: e.name,
           kind: e.kind,
         }))}
+        futureSpendableEnvelopes={futureSpendableEnvelopes}
         transfers={transferRows}
       />
     </div>

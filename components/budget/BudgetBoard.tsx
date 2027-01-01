@@ -11,6 +11,10 @@ import {
   secondaryButtonStyle,
 } from "@/components/money/styles";
 import { useShell } from "@/components/shell/ShellContext";
+import {
+  ReleaseFutureSpendableSheet,
+  type FutureSpendableBalance,
+} from "@/components/budget/release-future-spendable-sheet";
 import { SECTION_COLORS } from "@/lib/budget-colors";
 import {
   changePayrollDate,
@@ -27,6 +31,10 @@ import {
   type UpsertBudgetSectionInput,
   type UpsertIncomeLineInput,
 } from "@/lib/actions/budget";
+import {
+  createEnvelope,
+  type CreateEnvelopeInput,
+} from "@/lib/actions/envelopes";
 import { formatMoney, type CurrencyMeta } from "@/lib/engine/money";
 import {
   leftover,
@@ -41,9 +49,15 @@ export type BudgetItemRow = {
   id: string;
   name: string;
   amountMinor: number;
-  targetKind: "envelope" | "card_bill" | "spendable";
+  targetKind: "envelope" | "card_bill" | "spendable" | "future_spendable";
   targetEnvelopeId: string | null;
   accountId: string;
+};
+export type FutureSpendableEnvelopeRow = {
+  id: string;
+  name: string;
+  totalMinor: number;
+  balances: FutureSpendableBalance[];
 };
 export type BudgetSectionRow = {
   id: string;
@@ -98,6 +112,7 @@ export function BudgetBoard({
   currency,
   accounts,
   envelopes,
+  futureSpendableEnvelopes,
   transfers,
 }: {
   payrolls: PayrollOption[];
@@ -111,6 +126,7 @@ export function BudgetBoard({
   currency: CurrencyMeta;
   accounts: Account[];
   envelopes: Envelope[];
+  futureSpendableEnvelopes: FutureSpendableEnvelopeRow[];
   transfers: TransferRow[];
 }) {
   const { showToast, openSheet, closeSheet } = useShell();
@@ -238,6 +254,48 @@ export function BudgetBoard({
       saveLabel: "Save",
       onSave: () => void save(),
       children: <SectionFields initial={ref.current} formRef={ref} />,
+    });
+  }
+
+  // FS-1: a Future Spendable envelope names its release target (a spendable envelope) and
+  // offset up front, same as the DB requires - there's nothing else to pick here since the
+  // group/account pickers other envelope kinds need don't apply to one funded by budget items.
+  function openFutureSpendableEnvelopeForm(error?: string) {
+    const spendableEnvelopes = envelopes.filter((e) => e.kind === "spendable");
+    const ref: MutableRefObject<CreateEnvelopeInput> = {
+      current: {
+        groupId: null,
+        name: "",
+        kind: "future_spendable",
+        startsOn: null,
+        releaseTargetEnvelopeId: spendableEnvelopes[0]?.id,
+        releaseOffsetDays: 15,
+      },
+    };
+
+    async function save() {
+      const result = await createEnvelope(ref.current);
+      if (!result.ok) {
+        openFutureSpendableEnvelopeForm(result.reason);
+        return;
+      }
+      closeSheet();
+      showToast("Envelope added.");
+      router.refresh();
+    }
+
+    openSheet({
+      title: "New Future Spendable envelope",
+      error,
+      saveLabel: "Save",
+      onSave: () => void save(),
+      children: (
+        <FutureSpendableEnvelopeFields
+          initial={ref.current}
+          spendableEnvelopes={spendableEnvelopes}
+          formRef={ref}
+        />
+      ),
     });
   }
 
@@ -665,6 +723,66 @@ export function BudgetBoard({
         ))}
       </section>
 
+      <section
+        style={{
+          ...cardStyle,
+          padding: "18px",
+          display: "flex",
+          flexDirection: "column",
+          gap: "12px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: "16px" }}>Future Spendable</h2>
+          <button
+            type="button"
+            style={secondaryButtonStyle}
+            onClick={() => openFutureSpendableEnvelopeForm()}
+          >
+            New envelope
+          </button>
+        </div>
+        {futureSpendableEnvelopes.length === 0 && (
+          <p style={{ color: "#5B6661", margin: 0 }}>
+            No Future Spendable envelopes yet.
+          </p>
+        )}
+        {futureSpendableEnvelopes.map((e) => (
+          <div
+            key={e.id}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "10px",
+              padding: "10px 12px",
+              borderRadius: "14px",
+              border: "1px solid #ECE7DC",
+              background: "#FFFFFF",
+            }}
+          >
+            <span>{e.name}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <span style={{ fontWeight: 700 }}>{money(e.totalMinor)}</span>
+              {e.balances.length > 0 && (
+                <ReleaseFutureSpendableSheet
+                  envelopeId={e.id}
+                  balances={e.balances}
+                  accounts={accounts}
+                  currency={currency}
+                />
+              )}
+            </div>
+          </div>
+        ))}
+      </section>
+
       {sections.map((section, index) => (
         <section
           key={section.id}
@@ -883,6 +1001,10 @@ function ItemFields({
 }) {
   const [targetKind, setTargetKind] = useState(initial.targetKind);
   const showEnvelope = targetKind !== "card_bill";
+  const envelopeOptions =
+    targetKind === "future_spendable"
+      ? envelopes.filter((e) => e.kind === "future_spendable")
+      : envelopes;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <label style={labelStyle}>
@@ -912,21 +1034,27 @@ function ItemFields({
       <label style={labelStyle}>
         Type
         <select
+          aria-label="Type"
           style={inputStyle}
           defaultValue={initial.targetKind}
           onChange={(e) => {
             const nextKind = e.target
               .value as UpsertBudgetItemInput["targetKind"];
             formRef.current.targetKind = nextKind;
+            const nextOptions =
+              nextKind === "future_spendable"
+                ? envelopes.filter((opt) => opt.kind === "future_spendable")
+                : envelopes;
             formRef.current.targetEnvelopeId =
               nextKind === "card_bill"
                 ? undefined
-                : (envelopes[0]?.id ?? undefined);
+                : (nextOptions[0]?.id ?? undefined);
             setTargetKind(nextKind);
           }}
         >
           <option value="envelope">Envelope</option>
           <option value="spendable">Spendable</option>
+          <option value="future_spendable">Future Spendable</option>
           <option value="card_bill">Card bill</option>
         </select>
       </label>
@@ -934,13 +1062,14 @@ function ItemFields({
         <label style={labelStyle}>
           Envelope
           <select
+            aria-label="Envelope"
             style={inputStyle}
             defaultValue={initial.targetEnvelopeId}
             onChange={(e) => {
               formRef.current.targetEnvelopeId = e.target.value;
             }}
           >
-            {envelopes.map((e) => (
+            {envelopeOptions.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
               </option>
@@ -963,6 +1092,58 @@ function ItemFields({
             </option>
           ))}
         </select>
+      </label>
+    </div>
+  );
+}
+
+function FutureSpendableEnvelopeFields({
+  initial,
+  spendableEnvelopes,
+  formRef,
+}: {
+  initial: CreateEnvelopeInput;
+  spendableEnvelopes: Envelope[];
+  formRef: MutableRefObject<CreateEnvelopeInput>;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <label style={labelStyle}>
+        Name
+        <input
+          style={inputStyle}
+          defaultValue={initial.name}
+          onChange={(e) => {
+            formRef.current.name = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
+        Releases into
+        <select
+          style={inputStyle}
+          defaultValue={initial.releaseTargetEnvelopeId}
+          onChange={(e) => {
+            formRef.current.releaseTargetEnvelopeId = e.target.value;
+          }}
+        >
+          {spendableEnvelopes.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label style={labelStyle}>
+        Release offset (days after payday)
+        <input
+          style={inputStyle}
+          type="number"
+          defaultValue={initial.releaseOffsetDays ?? 15}
+          onChange={(e) => {
+            formRef.current.releaseOffsetDays = Number(e.target.value);
+          }}
+        />
       </label>
     </div>
   );
