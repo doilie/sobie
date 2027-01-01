@@ -128,6 +128,7 @@ As the owner, a budget item can target an Advance Budget envelope instead of a s
 - Adding money (SP-6) can target any envelope, fund included, not only a spendable one, so a fund envelope can be seeded with its first balance with nothing to move from yet (EN-1).
 - The Envelopes screen's "move between envelopes" is available with no payroll set up; it only needs an envelope with a balance and another envelope in the same account (EN-2).
 - An envelope row's Move icon disables whichever of its two tabs doesn't apply - "Between accounts" needs the envelope to hold money in at least two accounts, "To envelope" needs at least one other envelope - and opens on the other tab when one is disabled (EN-6).
+- An envelope row's Add money/Add expense sheet titles itself by the active tab (e.g. "Add money · Emergency" vs. "Add expense · Emergency") and colours that tab green for money in, the form's usual dark for money out, so toggling between them doesn't just move which tab is filled (SP-5, SP-6).
 - Offline: screens say the app is offline and block saves.
 - A dropdown for picking an existing item (card, envelope, account, category, bank, budget item) with no text typed shows every option; typed text that matches nothing shows no options (UX-1).
 - Typing a category name that already exists, compared without regard to case or surrounding spaces, picks the existing category instead of creating a duplicate (UX-2).
