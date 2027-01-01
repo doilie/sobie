@@ -1,8 +1,9 @@
 import { LIQUIDITY_LABEL, cardStyle } from "@/components/money/styles";
 
-// Shared between the Accounts and Funds tabs (prototype's project/Main.dc.html renders the
-// same hero regardless of s.view) so the overall total stays visible while the list below it
-// switches between grouping by bank and grouping by fund (EN-5).
+// Shared between the Accounts and Envelopes screens (prototype's project/Main.dc.html rendered
+// the same hero regardless of s.view, before T103 split them into separate top-level tabs) so
+// the overall total stays visible while the list below it switches between grouping by bank and
+// grouping by fund (EN-5).
 export function MoneyHero({
   totals,
   total,

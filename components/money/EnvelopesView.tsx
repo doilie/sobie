@@ -1,20 +1,40 @@
+"use client";
+
 import { cardStyle } from "@/components/money/styles";
+import { HistoryList, type HistoryEntry } from "@/components/more/history-list";
+import { useShell } from "@/components/shell/ShellContext";
 
 type EnvelopeRow = {
   id: string;
   name: string;
-  perAccount: string; // e.g. "BDO Optimum ₱25,000.00, BPI ₱40,000.00" (EN-1)
+  expenses: HistoryEntry[];
   formattedBalance: string;
 };
 
-export type FundGroup = {
+export type EnvelopeGroup = {
   id: string;
   name: string;
   formattedTotal: string;
   envelopes: EnvelopeRow[];
 };
 
-export function FundsView({ groups }: { groups: FundGroup[] }) {
+export function EnvelopesView({ groups }: { groups: EnvelopeGroup[] }) {
+  const { openSheet, closeSheet } = useShell();
+
+  function openExpenses(envelope: EnvelopeRow) {
+    openSheet({
+      title: envelope.name,
+      saveLabel: "Close",
+      onSave: closeSheet,
+      children:
+        envelope.expenses.length === 0 ? (
+          <p style={{ margin: 0, color: "#5B6661" }}>No expenses yet.</p>
+        ) : (
+          <HistoryList entries={envelope.expenses} />
+        ),
+    });
+  }
+
   return (
     <div
       style={{
@@ -30,7 +50,7 @@ export function FundsView({ groups }: { groups: FundGroup[] }) {
           margin: 0,
         }}
       >
-        Funds
+        Envelopes
       </h1>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -46,39 +66,32 @@ export function FundsView({ groups }: { groups: FundGroup[] }) {
               style={{ display: "flex", flexDirection: "column", gap: "10px" }}
             >
               {group.envelopes.map((envelope) => (
-                <div
+                <button
                   key={envelope.id}
+                  type="button"
+                  onClick={() => openExpenses(envelope)}
                   style={{
                     ...cardStyle,
                     padding: "14px 16px",
+                    textAlign: "left",
+                    cursor: "pointer",
                     display: "flex",
-                    flexDirection: "column",
-                    gap: "4px",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "10px",
                   }}
                 >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: "10px",
-                    }}
-                  >
-                    <span style={{ fontWeight: 600 }}>{envelope.name}</span>
-                    <span style={{ fontWeight: 700 }}>
-                      {envelope.formattedBalance}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: "12px", color: "#5B6661" }}>
-                    {envelope.perAccount || "Empty"}
+                  <span style={{ fontWeight: 600 }}>{envelope.name}</span>
+                  <span style={{ fontWeight: 700 }}>
+                    {envelope.formattedBalance}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
         ))}
         {groups.length === 0 && (
-          <p style={{ color: "#5B6661" }}>No funds yet.</p>
+          <p style={{ color: "#5B6661" }}>No envelopes yet.</p>
         )}
       </div>
     </div>
