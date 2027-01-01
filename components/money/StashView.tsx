@@ -109,9 +109,10 @@ export function StashView({
     amountText: "",
   });
 
-  // T105: a per-account row (the table that replaced the fund's old balance subtext) opens a
-  // small sheet scoped to that specific envelope+account, instead of the main Add money/Move
-  // money actions' full envelope/account comboboxes - there's nothing left to pick.
+  // T105/T107: a per-account row - shown both as a chip under the envelope in the group listing
+  // and inside the envelope's detail sheet - opens a small sheet scoped to that specific
+  // envelope+account, instead of the main Add money/Move money actions' full envelope/account
+  // comboboxes, since there's nothing left to pick.
   function openAccountSheet(
     envelope: EnvelopeRow,
     account: AccountBalance,
@@ -262,26 +263,68 @@ export function StashView({
               style={{ display: "flex", flexDirection: "column", gap: "10px" }}
             >
               {group.envelopes.map((envelope) => (
-                <button
+                <div
                   key={envelope.id}
-                  type="button"
-                  onClick={() => openDetail(envelope)}
                   style={{
-                    ...cardStyle,
-                    padding: "14px 16px",
-                    textAlign: "left",
-                    cursor: "pointer",
                     display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "10px",
+                    flexDirection: "column",
+                    gap: "6px",
                   }}
                 >
-                  <span style={{ fontWeight: 600 }}>{envelope.name}</span>
-                  <span style={{ fontWeight: 700 }}>
-                    {envelope.formattedBalance}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => openDetail(envelope)}
+                    style={{
+                      ...cardStyle,
+                      padding: "14px 16px",
+                      textAlign: "left",
+                      cursor: "pointer",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "10px",
+                    }}
+                  >
+                    <span style={{ fontWeight: 600 }}>{envelope.name}</span>
+                    <span style={{ fontWeight: 700 }}>
+                      {envelope.formattedBalance}
+                    </span>
+                  </button>
+                  {envelope.accounts.length > 0 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: "6px",
+                        paddingLeft: "6px",
+                      }}
+                    >
+                      {envelope.accounts.map((account) => (
+                        <button
+                          key={account.accountId}
+                          type="button"
+                          onClick={() =>
+                            openAccountSheet(envelope, account, "add_money")
+                          }
+                          style={{
+                            ...secondaryButtonStyle,
+                            minHeight: "auto",
+                            padding: "6px 12px",
+                            fontSize: "13px",
+                            display: "flex",
+                            gap: "6px",
+                            alignItems: "center",
+                          }}
+                        >
+                          <span>{account.accountName}</span>
+                          <span style={{ fontWeight: 700 }}>
+                            {account.formattedBalance}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           </div>
