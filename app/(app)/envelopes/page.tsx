@@ -331,6 +331,7 @@ export default async function EnvelopesPage() {
             name: a.name,
             currency: a.currency,
           }))}
+          categories={categories ?? []}
           currencyDecimals={Object.fromEntries(
             (currencies ?? []).map((c) => [c.code, c.decimals]),
           )}
