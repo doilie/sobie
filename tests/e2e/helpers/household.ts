@@ -427,10 +427,8 @@ export async function seedPendingRollover(
   admin: SupabaseClient,
   householdId: string,
 ): Promise<PendingRollover> {
-  const { accountId, envelopeId: fromEnvelopeId } = await seedSpendableHousehold(
-    admin,
-    householdId,
-  );
+  const { accountId, envelopeId: fromEnvelopeId } =
+    await seedSpendableHousehold(admin, householdId);
 
   const { data: group } = await admin
     .from("envelope_groups")

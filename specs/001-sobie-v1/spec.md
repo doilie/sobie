@@ -14,9 +14,8 @@ Sobie is an envelope budgeting web app (PWA) for phone and desktop. v1 covers on
 
 | Area | In v1 | Later |
 | --- | --- | --- |
-| Spend | Spendable envelopes, per-day allowance, projection, rollover with confirm screen, add money, recent spending | Spending patterns |
-| Envelopes | Envelopes holding money in several accounts, pending (future) envelopes, moves between envelopes | |
-| Payroll budget | Payroll dates, income, budget items, sections, leftover to a spendable, move to actual, transfers checklist, budget lock | |
+| Envelopes | Envelopes holding money in several accounts, pending (future) envelopes, moves between envelopes, per-day allowance and projection for spendable envelopes, a recent-spending digest on the History screen | Spending patterns |
+| Payroll budget | Payroll dates, income, budget items, sections, leftover to a spendable, move to actual, transfers checklist, budget lock, rollover with confirm screen | |
 | Advance budget | Budget items that stage payroll money in an Advance Budget envelope before it releases into a spendable on a schedule, and a spendable forecast that looks ahead to that release | |
 | Cards | Charges, installments, monthly repeats, Decide later, statements (billed + building up), allocate, mark as paid, per-payroll card budget, CSV export | Advance payments for installments |
 | Money | Accounts and funds views, multiple currencies with your own rates | Fetched exchange rates |
@@ -52,7 +51,7 @@ As the owner, I see how much I can spend per day, log spending from an envelope 
 
 **Acceptance Scenarios**:
 
-1. **Given** Daily ₱1,650 and Dining ₱750 with 3 days left, **When** I open Spend, **Then** it shows ₱800.00/day (SP-1).
+1. **Given** Daily ₱1,650 and Dining ₱750 with 3 days left, **When** I open Envelopes, **Then** it shows ₱800.00/day (SP-1).
 2. **Given** I spend ₱240 from Daily in GCash, **When** I save, **Then** Daily and GCash each drop by ₱240 and the toast offers Undo (SP-5).
 3. **Given** a Dec 30 payroll and the next on Jan 15, **When** periods are built, **Then** they split into Dec 30–31 and Jan 1–14 and December's leftover carries into January (SP-3).
 
@@ -102,11 +101,11 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 
 1. **Given** a new Google user, **When** they sign in, **Then** they land on the setup guide with an empty private household (AC-1).
 2. **Given** a deleted account, **When** the user signs in on day 10, **Then** everything is restored; after day 30 they start fresh (AC-5).
-3. **Given** a returning user who already has at least one bank set up, **When** they sign in, **Then** they land on Spend, the app's home screen (AC-1).
+3. **Given** a returning user who already has at least one bank set up, **When** they sign in, **Then** they land on Envelopes, the app's home screen (AC-1).
 
 ### User Story 6 - Advance budget envelopes (Priority: P3)
 
-As the owner, a budget item can target an Advance Budget envelope instead of a spendable directly, so a payroll's planned allocations don't all land in Spend at once; each advance-budgeted amount releases into its target spendable envelope on a schedule, and the spendable forecast looks ahead to that release before it arrives.
+As the owner, a budget item can target an Advance Budget envelope instead of a spendable directly, so a payroll's planned allocations don't all land in a spendable envelope at once; each advance-budgeted amount releases into its target spendable envelope on a schedule, and the spendable forecast looks ahead to that release before it arrives.
 
 **Why this priority**: Extends payroll budgeting (P3) with how a monthly payroll's money actually gets staged; the daily forecast (P2) needs to see it coming.
 
@@ -116,7 +115,7 @@ As the owner, a budget item can target an Advance Budget envelope instead of a s
 
 1. **Given** a payroll moved to actual with ₱7,500 budgeted to an Advance Budget envelope releasing into Daily after 15 days, **When** I check Daily right after moving to actual, **Then** Daily is unchanged and the Advance Budget envelope holds ₱7,500 (AB-1).
 2. **Given** that ₱7,500 is due to release on Jan 15, **When** today becomes Jan 15, **Then** it moves from the Advance Budget envelope into Daily in the same account (AB-2).
-3. **Given** ₱7,500 sitting in Advance Budget with 10 days left before release, **When** I open Spend, **Then** the forecast for the period it lands in includes that ₱7,500, net of anything already earmarked in that period's not-yet-moved budget, while today's per-day figure is unaffected (AB-3).
+3. **Given** ₱7,500 sitting in Advance Budget with 10 days left before release, **When** I open Envelopes, **Then** the forecast for the period it lands in includes that ₱7,500, net of anything already earmarked in that period's not-yet-moved budget, while today's per-day figure is unaffected (AB-3).
 
 ### Edge Cases
 
@@ -201,7 +200,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 
 | ID | Rule | Acceptance check |
 | --- | --- | --- |
-| AC-1 | Sign-in is Google only; a first sign-in creates a private household. A household with no banks yet lands on the setup guide; everyone else lands on Spend, the app's home screen. | A new Google user lands on the setup guide with empty data; a returning user lands on Spend. |
+| AC-1 | Sign-in is Google only; a first sign-in creates a private household. A household with no banks yet lands on the setup guide; everyone else lands on Envelopes, the app's home screen. | A new Google user lands on the setup guide with empty data; a returning user lands on Envelopes. |
 | AC-2 | You can change your display name and time zone; email comes from Google. | Switching to Asia/Tokyo shows dates in Tokyo time; stored dates are unchanged. |
 | AC-3 | Export everything gives one CSV of all transactions. | Row count equals ledger transactions. |
 | AC-4 | Import from the spreadsheet is optional and never runs by itself. | A new account starts empty. |
@@ -229,18 +228,17 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 
 ## UI
 
-The prototype is the visual reference. Below 900 px wide navigation is a bottom bar (Spend · Cards · Budget · Accounts · Envelopes · More); at 900 px and above it is a dark sidebar. T103 split the prototype's single combined Money tab into Accounts and a fund-envelopes tab (named "Envelopes" by T103, renamed "Stash" by T104, renamed back to "Envelopes" by T109 once it grew to cover every envelope kind, not just funds), so that tab and its icon are a deviation from the prototype rather than a copy of it - everything else still matches. All amounts show the currency's decimals. Every action that moves money shows a toast with Undo.
+The prototype is the visual reference. Below 900 px wide navigation is a bottom bar (Cards · Budget · Accounts · Envelopes · More); at 900 px and above it is a dark sidebar. T103 split the prototype's single combined Money tab into Accounts and a fund-envelopes tab (named "Envelopes" by T103, renamed "Stash" by T104, renamed back to "Envelopes" by T109 once it grew to cover every envelope kind, not just funds), so that tab and its icon are a deviation from the prototype rather than a copy of it; T114 retired the prototype's own Spend tab once T110-T113 had moved everything it held onto Envelopes, Budget and History, making Envelopes the app's home screen in its place - everything else still matches. All amounts show the currency's decimals. Every action that moves money shows a toast with Undo.
 
 | Screen | Holds | Main actions |
 | --- | --- | --- |
 | Sign in | Logo, Continue with Google | Sign in |
-| Spend | Spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending |
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
 | Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist, a rollover confirm screen when a spending period just ended | Edit amounts, add item, reorder sections, move to actual, roll over, add payday (when none is set yet) |
 | Accounts | Totals by liquidity, accounts grouped by bank | Add bank, add account |
-| Envelopes | Per-day spendable hero with mood mascot and projection, totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as plain subtotal lines, four action icons per fund row, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense, move (between the fund's own accounts, or to another envelope), view transactions - all four scoped to the fund row's own envelope, plus the screen-wide add money, add expense and move between envelopes, add payday (when none is set yet) |
-| More | History, Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
-| Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): add transaction, card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
+| Envelopes | Per-day spendable hero with mood mascot and projection, totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as plain subtotal lines, four action icons per fund row, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense (with category), move (between the fund's own accounts, or to another envelope), view transactions - all four scoped to the fund row's own envelope, plus the screen-wide add money, add expense and move between envelopes, add payday (when none is set yet) |
+| More | History (a recent-spending digest by day above the full searchable list), Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
+| Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
 
 ## Success Criteria *(mandatory)*
 

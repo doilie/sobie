@@ -33,8 +33,10 @@ test("typing into the envelope combobox narrows its options (UX-1)", async ({
     .throwOnError();
 
   try {
-    await page.goto(`${baseURL}/spend`);
-    await page.getByRole("button", { name: "Add transaction" }).click();
+    await page.goto(`${baseURL}/envelopes`);
+    await page
+      .getByRole("button", { name: "Add expense", exact: true })
+      .click();
     const envelopeCombobox = page.getByRole("combobox", { name: "Envelope" });
     await envelopeCombobox.click();
     await envelopeCombobox.fill("Gro");
@@ -68,9 +70,11 @@ test("creating a category from the combobox reuses it next time regardless of ca
   await seedSpendableHousehold(admin, householdId);
 
   try {
-    await page.goto(`${baseURL}/spend`);
+    await page.goto(`${baseURL}/envelopes`);
 
-    await page.getByRole("button", { name: "Add transaction" }).click();
+    await page
+      .getByRole("button", { name: "Add expense", exact: true })
+      .click();
     const categoryCombobox = page.getByRole("combobox", { name: "Category" });
     await categoryCombobox.click();
     await categoryCombobox.fill("Coffee");
@@ -87,7 +91,7 @@ test("creating a category from the combobox reuses it next time regardless of ca
     await page.getByRole("spinbutton", { name: "Amount" }).fill("100");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Spending logged.");
-    // The toast sits where "Add transaction" also is - let it clear (it lingers 6s) before
+    // The toast sits where "Add expense" also is - let it clear (it lingers 6s) before
     // clicking there again.
     await expect(page.getByRole("status")).toHaveCount(0, { timeout: 7000 });
 
@@ -98,7 +102,9 @@ test("creating a category from the combobox reuses it next time regardless of ca
     expect(categories).toHaveLength(1);
     const categoryId = categories![0].id;
 
-    await page.getByRole("button", { name: "Add transaction" }).click();
+    await page
+      .getByRole("button", { name: "Add expense", exact: true })
+      .click();
     const secondCategoryCombobox = page.getByRole("combobox", {
       name: "Category",
     });

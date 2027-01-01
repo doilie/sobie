@@ -9,14 +9,19 @@ import {
 } from "@/components/money/styles";
 import { Combobox, type ComboboxOption } from "@/components/shared/combobox";
 import { useShell } from "@/components/shell/ShellContext";
+import { createCategory } from "@/lib/actions/categories";
 import { logSpend } from "@/lib/actions/transactions";
 
 export type AccountOption = ComboboxOption & { currency: string };
+export type CategoryOption = { id: string; name: string };
+
+const NO_CATEGORY = { id: "", name: "No category" };
 
 type FormState = {
   envelopeId: string;
   accountId: string;
   amountText: string;
+  categoryId: string;
 };
 
 function today(): string {
@@ -28,11 +33,15 @@ function Fields({
   formRef,
   envelopes,
   accounts,
+  categories,
+  onCreateCategory,
 }: {
   initial: FormState;
   formRef: MutableRefObject<FormState>;
   envelopes: ComboboxOption[];
   accounts: AccountOption[];
+  categories: CategoryOption[];
+  onCreateCategory: (name: string) => void;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
@@ -70,6 +79,18 @@ function Fields({
           }}
         />
       </label>
+      <label style={labelStyle}>
+        Category
+        <Combobox
+          options={[NO_CATEGORY, ...categories]}
+          value={initial.categoryId}
+          onChange={(id) => {
+            formRef.current.categoryId = id;
+          }}
+          onCreate={onCreateCategory}
+          createLabel={(text) => `Create "${text}"`}
+        />
+      </label>
     </div>
   );
 }
@@ -80,18 +101,24 @@ function Fields({
 export function AddExpenseSheet({
   envelopes,
   accounts,
+  categories,
   currencyDecimals,
 }: {
   envelopes: ComboboxOption[];
   accounts: AccountOption[];
+  categories: CategoryOption[];
   currencyDecimals: Record<string, number>;
 }) {
   const { showToast, openSheet, closeSheet } = useShell();
   const router = useRouter();
+  // A ref, not state: a newly created category must be visible to the very next openForm()
+  // call inside the same handler that creates it, matching add-transaction-sheet.tsx's pattern.
+  const categoriesRef = useRef<CategoryOption[]>(categories);
   const formRef = useRef<FormState>({
     envelopeId: envelopes[0]?.id ?? "",
     accountId: accounts[0]?.id ?? "",
     amountText: "",
+    categoryId: "",
   });
 
   function syncDefaults() {
@@ -120,13 +147,28 @@ export function AddExpenseSheet({
           formRef={formRef}
           envelopes={envelopes}
           accounts={accounts}
+          categories={categoriesRef.current}
+          onCreateCategory={(name) => void handleCreateCategory(name)}
         />
       ),
     });
   }
 
+  async function handleCreateCategory(name: string) {
+    const result = await createCategory({ name });
+    if (!result.ok) {
+      openForm(result.reason);
+      return;
+    }
+    if (!categoriesRef.current.some((c) => c.id === result.category.id)) {
+      categoriesRef.current = [...categoriesRef.current, result.category];
+    }
+    formRef.current.categoryId = result.category.id;
+    openForm();
+  }
+
   async function handleSave() {
-    const { envelopeId, accountId, amountText } = formRef.current;
+    const { envelopeId, accountId, amountText, categoryId } = formRef.current;
     const amountMajor = Number(amountText);
     if (
       !envelopeId ||
@@ -146,6 +188,7 @@ export function AddExpenseSheet({
       accountId,
       amountMinor,
       occurredAt: today(),
+      categoryId: categoryId || undefined,
     });
     if (!result.ok) {
       openForm(result.reason);

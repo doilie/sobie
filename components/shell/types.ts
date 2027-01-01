@@ -1,5 +1,4 @@
-export type TabKey =
-  "spend" | "cards" | "budget" | "accounts" | "envelopes" | "more";
+export type TabKey = "cards" | "budget" | "accounts" | "envelopes" | "more";
 
 export type Tab = { key: TabKey; label: string; d: string };
 
@@ -7,14 +6,10 @@ export type Tab = { key: TabKey; label: string; d: string };
 // matches it exactly, not an approximation - except "envelopes", which the prototype never had
 // as its own tab (T103 split it out of the combined Money tab, originally labeled "Envelopes";
 // T104 renamed it to "Stash"; T109 renamed it back to "Envelopes" once it grew to cover every
-// envelope kind, not just funds), so its icon is a plain envelope glyph in the same minimal
-// outline style, not a prototype copy.
+// envelope kind, not just funds; T114 retired the prototype's own Spend tab once everything it
+// held moved onto Envelopes, Budget and History, leaving Envelopes as the app's home screen), so
+// its icon is a plain envelope glyph in the same minimal outline style, not a prototype copy.
 export const TABS: Tab[] = [
-  {
-    key: "spend",
-    label: "Spend",
-    d: "M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7zm0 0l12-4v4M16 13.5h2",
-  },
   { key: "cards", label: "Cards", d: "M3 6h18v12H3zM3 10h18M7 15h4" },
   {
     key: "budget",
