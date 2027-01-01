@@ -1,3 +1,4 @@
+import { AddExpenseSheet } from "@/components/money/AddExpenseSheet";
 import { AddMoneySheet } from "@/components/money/AddMoneySheet";
 import { StashView, type EnvelopeGroup } from "@/components/money/StashView";
 import { MoneyHero } from "@/components/money/MoneyHero";
@@ -222,6 +223,17 @@ export default async function StashPage() {
           )}
         />
         <MoveMoneySheet
+          envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
+          accounts={(accounts ?? []).map((a) => ({
+            id: a.id,
+            name: a.name,
+            currency: a.currency,
+          }))}
+          currencyDecimals={Object.fromEntries(
+            (currencies ?? []).map((c) => [c.code, c.decimals]),
+          )}
+        />
+        <AddExpenseSheet
           envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
           accounts={(accounts ?? []).map((a) => ({
             id: a.id,

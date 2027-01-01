@@ -119,6 +119,49 @@ test("adding money from the Stash screen credits the chosen envelope and account
   }
 });
 
+// EN-1: the Stash screen can also log an expense directly, no detour through Spend required
+// (T106, the spend-side sibling of T100's Add money).
+test("adding an expense from the Stash screen debits the chosen envelope and account (EN-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { accountId, envelopeId } = await seedFundEnvelope(admin, householdId);
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: "2026-06-01",
+      envelope_id: envelopeId,
+      account_id: accountId,
+      amount: 5_000_00,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  try {
+    await page.goto(`${baseURL}/stash`);
+    await page.getByRole("button", { name: "Add expense" }).click();
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("1200");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Spending logged.");
+
+    const { data: transaction } = await admin
+      .from("transactions")
+      .select("kind, amount, envelope_id, account_id")
+      .eq("household_id", householdId)
+      .eq("kind", "spend")
+      .single();
+    expect(transaction?.envelope_id).toBe(envelopeId);
+    expect(transaction?.account_id).toBe(accountId);
+    expect(transaction?.amount).toBe(-120000);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
 // EN-1: a fund row on the Stash screen opens a pop-up with every transaction - money added in
 // as well as money spent (T105 broadened T102's expenses-only list).
 test("tapping a fund shows every transaction, including money added in (EN-1)", async ({

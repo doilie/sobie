@@ -212,7 +212,7 @@ The prototype is the visual reference. Below 900 px wide navigation is a bottom 
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
 | Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist | Edit amounts, add item, reorder sections, move to actual |
 | Accounts | Totals by liquidity, accounts grouped by bank | Add bank, add account |
-| Stash | Totals by liquidity and fund group, funds grouped by envelope group | Add money, move between envelopes, tap a fund for its per-account balances and full transaction history |
+| Stash | Totals by liquidity and fund group, funds grouped by envelope group | Add money, add expense, move between envelopes, tap a fund for its per-account balances and full transaction history |
 | More | History, Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
 | Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): add transaction, card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
 
