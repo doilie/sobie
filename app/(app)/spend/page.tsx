@@ -1,4 +1,3 @@
-import { AddPaydayButton } from "@/components/spend/AddPaydayButton";
 import { AddTransactionSheet } from "@/components/spend/add-transaction-sheet";
 import {
   EnvelopeTiles,
@@ -12,8 +11,6 @@ import {
   RolloverSheet,
   type RolloverLineDisplay,
 } from "@/components/spend/rollover-sheet";
-import { SpendHero, type SpendHeroData } from "@/components/spend/SpendHero";
-import { cardStyle } from "@/components/money/styles";
 import {
   envelopeAccountBreakdown,
   envelopeBalance,
@@ -24,8 +21,6 @@ import {
   buildSpendingPeriods,
   currentPeriod,
   isEnvelopePending,
-  mood,
-  perDayAllowance,
   type SpendingPeriod,
 } from "@/lib/engine/periods";
 import {
@@ -33,10 +28,6 @@ import {
   type SpendableEnvelope as RolloverEnvelope,
 } from "@/lib/engine/rollover";
 import { createClient } from "@/lib/supabase/server";
-
-function daysBetweenISO(fromISO: string, toISO: string): number {
-  return Math.round((Date.parse(toISO) - Date.parse(fromISO)) / 86_400_000);
-}
 
 function formatPeriodLabel(period: SpendingPeriod): string {
   const fmt = new Intl.DateTimeFormat("en-PH", {
@@ -69,7 +60,6 @@ export default async function SpendPage() {
     { data: accounts },
     { data: currencies },
     { data: payrolls },
-    { data: settings },
     { data: categories },
     { data: allEnvelopes },
   ] = await Promise.all([
@@ -89,7 +79,6 @@ export default async function SpendPage() {
       .from("currencies")
       .select("code, symbol, rate_to_base_micro, decimals"),
     supabase.from("payrolls").select("pay_date").order("pay_date"),
-    supabase.from("settings").select("low_daily_threshold").maybeSingle(),
     supabase.from("categories").select("id, name").order("name"),
     // A rollover target (rolls_into_envelope_id) can be any envelope, not just a spendable one,
     // so its display name needs this unfiltered lookup rather than the spendable-only query above.
@@ -126,15 +115,10 @@ export default async function SpendPage() {
   );
 
   const tiles: SpendableEnvelopeTile[] = [];
-  const balancesForAllowance: {
-    balance: ReturnType<typeof envelopeBalance>;
-    pending: boolean;
-  }[] = [];
   for (const e of envelopes ?? []) {
     const startsOn = e.starts_on ?? undefined;
     const pending = isEnvelopePending({ startsOn }, today);
     const balance = envelopeBalance(e.id, ledgerTransactions, rates);
-    balancesForAllowance.push({ balance, pending });
 
     const perAccount = envelopeAccountBreakdown(e.id, ledgerTransactions)
       .map(({ accountId, amount }) => {
@@ -162,23 +146,13 @@ export default async function SpendPage() {
     today,
   );
 
-  let heroData: SpendHeroData | null = null;
+  // The per-day forecast hero moved to the Envelopes screen (T111, SP-1); Spend keeps just
+  // enough of the period check to still know whether a Rollover action should be offered below.
+  let period: SpendingPeriod | null = null;
   try {
-    const period = currentPeriod(periods, today);
-    const perDay = perDayAllowance(balancesForAllowance, period, today);
-    const threshold = {
-      amountMinor: settings?.low_daily_threshold ?? 0,
-      currency: "PHP",
-    };
-    heroData = {
-      mood: mood(perDay, threshold),
-      perDayFormatted: money(perDay.amountMinor),
-      periodLabel: formatPeriodLabel(period),
-      daysElapsed: daysBetweenISO(period.start, today),
-      daysTotal: daysBetweenISO(period.start, period.end) + 1,
-    };
+    period = currentPeriod(periods, today);
   } catch {
-    heroData = null;
+    period = null;
   }
 
   // SP-3/SP-4: rollover targets the period that just ended, offered once today has moved into a
@@ -190,10 +164,8 @@ export default async function SpendPage() {
     plan: ReturnType<typeof planRollover>;
     lines: RolloverLineDisplay[];
   } | null = null;
-  if (heroData) {
-    const currentIndex = periods.findIndex(
-      (p) => p.start === currentPeriod(periods, today).start,
-    );
+  if (period) {
+    const currentIndex = periods.findIndex((p) => p.start === period.start);
     const previousPeriod = currentIndex > 0 ? periods[currentIndex - 1] : null;
     if (previousPeriod) {
       const { data: existingRollover } = await supabase
@@ -290,24 +262,6 @@ export default async function SpendPage() {
         gap: "18px",
       }}
     >
-      {heroData ? (
-        <SpendHero data={heroData} />
-      ) : (
-        <div
-          style={{
-            ...cardStyle,
-            padding: "20px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
-        >
-          <p style={{ margin: 0, color: "#5B6661" }}>
-            Add your next payday to see today&rsquo;s spendable allowance.
-          </p>
-          <AddPaydayButton />
-        </div>
-      )}
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <AddTransactionSheet
           envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}

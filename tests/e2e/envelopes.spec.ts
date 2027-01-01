@@ -334,3 +334,27 @@ test("a spendable envelope shows read-only in the Envelopes screen's Spendable s
     await deleteTestUser(admin, userId);
   }
 });
+
+// SP-1: the per-day spendable forecast hero moved here from Spend (T111) - with no payroll set
+// up yet, its empty state (Add payday) shows on Envelopes instead.
+test("the Envelopes screen offers Add payday when no payroll is set up yet (SP-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  await seedSpendableHousehold(admin, householdId);
+
+  try {
+    await page.goto(`${baseURL}/envelopes`);
+    await expect(
+      page.getByText(
+        "Add your next payday to see today\u2019s spendable allowance.",
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add a payday" }),
+    ).toBeVisible();
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});

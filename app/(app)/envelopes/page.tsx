@@ -6,7 +6,10 @@ import {
 } from "@/components/money/EnvelopesView";
 import { MoneyHero } from "@/components/money/MoneyHero";
 import { MoveMoneySheet } from "@/components/money/MoveMoneySheet";
+import { cardStyle } from "@/components/money/styles";
 import type { HistoryEntry } from "@/components/more/history-list";
+import { AddPaydayButton } from "@/components/spend/AddPaydayButton";
+import { SpendHero, type SpendHeroData } from "@/components/spend/SpendHero";
 import {
   envelopeAccountBreakdown,
   envelopeBalance,
@@ -17,7 +20,27 @@ import {
   type Transaction as LedgerTransaction,
 } from "@/lib/engine/ledger";
 import { formatMoney } from "@/lib/engine/money";
+import {
+  buildSpendingPeriods,
+  currentPeriod,
+  isEnvelopePending,
+  mood,
+  perDayAllowance,
+  type SpendingPeriod,
+} from "@/lib/engine/periods";
 import { createClient } from "@/lib/supabase/server";
+
+function daysBetweenISO(fromISO: string, toISO: string): number {
+  return Math.round((Date.parse(toISO) - Date.parse(fromISO)) / 86_400_000);
+}
+
+function formatPeriodLabel(period: SpendingPeriod): string {
+  const fmt = new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+  });
+  return `${fmt.format(new Date(period.start))} \u2013 ${fmt.format(new Date(period.end))}`;
+}
 
 function formatDayLabel(dateISO: string, todayISO: string): string {
   if (dateISO === todayISO) return "Today";
@@ -34,6 +57,7 @@ function formatDayLabel(dateISO: string, todayISO: string): string {
 
 export default async function EnvelopesPage() {
   const supabase = await createClient();
+  const today = new Date().toISOString().slice(0, 10);
 
   const [
     { data: accounts },
@@ -42,6 +66,8 @@ export default async function EnvelopesPage() {
     { data: envelopeGroups },
     { data: envelopes },
     { data: categories },
+    { data: payrolls },
+    { data: settings },
   ] = await Promise.all([
     supabase
       .from("accounts")
@@ -57,8 +83,10 @@ export default async function EnvelopesPage() {
         "id, account_id, envelope_id, amount, currency, occurred_at, created_at, description, category_id",
       ),
     supabase.from("envelope_groups").select("id, name, sort").order("sort"),
-    supabase.from("envelopes").select("id, group_id, name, kind"),
+    supabase.from("envelopes").select("id, group_id, name, kind, starts_on"),
     supabase.from("categories").select("id, name"),
+    supabase.from("payrolls").select("pay_date").order("pay_date"),
+    supabase.from("settings").select("low_daily_threshold").maybeSingle(),
   ]);
 
   const rates = (currencies ?? []).map((c) => ({
@@ -71,7 +99,6 @@ export default async function EnvelopesPage() {
   const categoryNameById = new Map(
     (categories ?? []).map((c) => [c.id, c.name]),
   );
-  const today = new Date().toISOString().slice(0, 10);
 
   const ledgerAccounts: LedgerAccount[] = (accounts ?? []).map((a) => ({
     id: a.id,
@@ -217,6 +244,35 @@ export default async function EnvelopesPage() {
     0,
   );
 
+  // T111: the per-day spendable forecast moved here from Spend, above the liquidity hero -
+  // same calculation, now driven off this screen's own spendable-envelope/payroll/settings data.
+  const balancesForAllowance = spendableEnvelopes.map((e) => ({
+    balance: envelopeBalance(e.id, ledgerTransactions, rates),
+    pending: isEnvelopePending({ startsOn: e.starts_on ?? undefined }, today),
+  }));
+  const periods = buildSpendingPeriods(
+    (payrolls ?? []).map((p) => ({ date: p.pay_date })),
+    today,
+  );
+  let heroData: SpendHeroData | null = null;
+  try {
+    const period = currentPeriod(periods, today);
+    const perDay = perDayAllowance(balancesForAllowance, period, today);
+    const threshold = {
+      amountMinor: settings?.low_daily_threshold ?? 0,
+      currency: "PHP",
+    };
+    heroData = {
+      mood: mood(perDay, threshold),
+      perDayFormatted: money(perDay.amountMinor),
+      periodLabel: formatPeriodLabel(period),
+      daysElapsed: daysBetweenISO(period.start, today),
+      daysTotal: daysBetweenISO(period.start, period.end) + 1,
+    };
+  } catch {
+    heroData = null;
+  }
+
   return (
     <div
       style={{
@@ -226,6 +282,24 @@ export default async function EnvelopesPage() {
         gap: "18px",
       }}
     >
+      {heroData ? (
+        <SpendHero data={heroData} />
+      ) : (
+        <div
+          style={{
+            ...cardStyle,
+            padding: "20px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <p style={{ margin: 0, color: "#5B6661" }}>
+            Add your next payday to see today&rsquo;s spendable allowance.
+          </p>
+          <AddPaydayButton />
+        </div>
+      )}
       <MoneyHero totals={totals} total={total} />
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
         <AddMoneySheet

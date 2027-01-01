@@ -232,11 +232,11 @@ The prototype is the visual reference. Below 900 px wide navigation is a bottom 
 | Screen | Holds | Main actions |
 | --- | --- | --- |
 | Sign in | Logo, Continue with Google | Sign in |
-| Spend | Per-day hero with mood mascot and projection, spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending, roll over |
+| Spend | Spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending, roll over |
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
 | Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist | Edit amounts, add item, reorder sections, move to actual |
 | Accounts | Totals by liquidity, accounts grouped by bank | Add bank, add account |
-| Envelopes | Totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as chips right in the listing, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense (per fund or per fund+account, or any spendable envelope), move between envelopes, tap a fund for its full transaction history |
+| Envelopes | Per-day spendable hero with mood mascot and projection, totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as chips right in the listing, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense (per fund or per fund+account, or any spendable envelope), move between envelopes, tap a fund for its full transaction history, add payday (when none is set yet) |
 | More | History, Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
 | Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): add transaction, card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
 
