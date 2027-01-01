@@ -7,8 +7,8 @@ export type SpendHeroData = {
 };
 
 const MOOD_INK: Record<SpendHeroData["mood"], string> = {
-  happy: "#135E4B",
-  worried: "#B4472A",
+  happy: "#3D6F40",
+  worried: "#9B4631",
 };
 
 const MOOD_LABEL: Record<SpendHeroData["mood"], string> = {
@@ -32,7 +32,7 @@ function MoodFace({ mood }: { mood: SpendHeroData["mood"] }) {
       aria-hidden="true"
       style={{ flexShrink: 0, transform: "rotate(-6deg)" }}
     >
-      <rect x="3" y="8" width="58" height="44" rx="12" fill="#FFF8EC" />
+      <rect x="3" y="8" width="58" height="44" rx="12" fill="#FAF8F2" />
       <path
         d="M7 13l25 18 25-18"
         fill="none"
@@ -42,21 +42,21 @@ function MoodFace({ mood }: { mood: SpendHeroData["mood"] }) {
         strokeLinejoin="round"
         opacity="0.35"
       />
-      <circle cx="23" cy="34" r="3.4" fill="#1B1B1F" />
-      <circle cx="41" cy="34" r="3.4" fill="#1B1B1F" />
+      <circle cx="23" cy="34" r="3.4" fill="#2E2A25" />
+      <circle cx="41" cy="34" r="3.4" fill="#2E2A25" />
       <circle cx="17" cy="41" r="3" fill="#FFB4A2" />
       <circle cx="47" cy="41" r="3" fill="#FFB4A2" />
       <path
         d={mouth}
         fill="none"
-        stroke="#1B1B1F"
+        stroke="#2E2A25"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
       <path
         d={brows}
         fill="none"
-        stroke="#1B1B1F"
+        stroke="#2E2A25"
         strokeWidth="2.5"
         strokeLinecap="round"
       />
