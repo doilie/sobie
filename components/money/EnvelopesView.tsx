@@ -20,7 +20,7 @@ type AccountBalance = {
   formattedBalance: string;
 };
 
-type EnvelopeRow = {
+export type EnvelopeRow = {
   id: string;
   name: string;
   transactions: HistoryEntry[];
@@ -97,9 +97,13 @@ function AmountFields({
 
 export function EnvelopesView({
   groups,
+  spendableEnvelopes,
+  spendableTotal,
   currencyDecimals,
 }: {
   groups: EnvelopeGroup[];
+  spendableEnvelopes: EnvelopeRow[];
+  spendableTotal: string;
   currencyDecimals: Record<string, number>;
 }) {
   const { openSheet, closeSheet, showToast } = useShell();
@@ -332,6 +336,71 @@ export function EnvelopesView({
         {groups.length === 0 && (
           <p style={{ color: "#5B6661" }}>No envelopes yet.</p>
         )}
+      </div>
+
+      {/* T110: spendable envelopes are read-only here - no detail sheet, no per-account
+          actions. Adding money or logging an expense against one still goes through this
+          screen's Add money/Add expense buttons above. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        <h2 style={{ fontSize: "15px", fontWeight: 700, margin: 0 }}>
+          Spendable · {spendableTotal}
+        </h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          {spendableEnvelopes.map((envelope) => (
+            <div
+              key={envelope.id}
+              style={{
+                ...cardStyle,
+                padding: "14px 16px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "6px",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "10px",
+                }}
+              >
+                <span style={{ fontWeight: 600 }}>{envelope.name}</span>
+                <span style={{ fontWeight: 700 }}>
+                  {envelope.formattedBalance}
+                </span>
+              </div>
+              {envelope.accounts.length > 0 && (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
+                  }}
+                >
+                  {envelope.accounts.map((account) => (
+                    <div
+                      key={account.accountId}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "13px",
+                        color: "#5B6661",
+                        paddingLeft: "6px",
+                      }}
+                    >
+                      <span>{account.accountName}</span>
+                      <span>{account.formattedBalance}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {spendableEnvelopes.length === 0 && (
+            <p style={{ color: "#5B6661" }}>No spendable envelopes yet.</p>
+          )}
+        </div>
       </div>
     </div>
   );

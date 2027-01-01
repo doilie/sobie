@@ -86,10 +86,14 @@ export default async function EnvelopesPage() {
       currency: t.currency,
     }),
   );
-  // Only `fund`-kind envelopes belong here (EN-1); spendable/cc_payment/card_budget envelopes
-  // surface on the Spend and Cards screens instead, so they're excluded here so a shared
-  // envelope_groups row doesn't pull their balances into this screen's fund totals.
+  // Only `fund`-kind envelopes belong in the fund groups below (EN-1); cc_payment/card_budget
+  // envelopes still surface on the Cards screen instead, so they're excluded here so a shared
+  // envelope_groups row doesn't pull their balances into this screen's fund totals. T110 adds
+  // `spendable`-kind envelopes as their own read-only section further down.
   const fundEnvelopes = (envelopes ?? []).filter((e) => e.kind === "fund");
+  const spendableEnvelopes = (envelopes ?? []).filter(
+    (e) => e.kind === "spendable",
+  );
   const ledgerFundEnvelopes: EnvelopeRef[] = fundEnvelopes.map((e) => ({
     id: e.id,
     groupId: e.group_id ?? "",
@@ -203,6 +207,16 @@ export default async function EnvelopesPage() {
     ])
     .filter((group) => group.envelopes.length > 0);
 
+  // T110: spendable envelopes show read-only here (same row shape as a fund envelope, reusing
+  // envelopeRow) - adding money or logging an expense against one still goes through this
+  // screen's envelope-agnostic Add money/Add expense buttons above, not a per-row action.
+  const spendableRows = spendableEnvelopes.map(envelopeRow);
+  const spendableTotalMinor = spendableEnvelopes.reduce(
+    (sum, e) =>
+      sum + envelopeBalance(e.id, ledgerTransactions, rates).amountMinor,
+    0,
+  );
+
   return (
     <div
       style={{
@@ -250,6 +264,8 @@ export default async function EnvelopesPage() {
       </div>
       <EnvelopesView
         groups={groups}
+        spendableEnvelopes={spendableRows}
+        spendableTotal={money(spendableTotalMinor)}
         currencyDecimals={Object.fromEntries(
           (currencies ?? []).map((c) => [c.code, c.decimals]),
         )}
