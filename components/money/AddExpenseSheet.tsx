@@ -21,6 +21,7 @@ type FormState = {
   envelopeId: string;
   accountId: string;
   amountText: string;
+  descriptionText: string;
   categoryId: string;
 };
 
@@ -80,6 +81,18 @@ function Fields({
         />
       </label>
       <label style={labelStyle}>
+        Description
+        <input
+          style={inputStyle}
+          type="text"
+          maxLength={200}
+          defaultValue={initial.descriptionText}
+          onChange={(e) => {
+            formRef.current.descriptionText = e.target.value;
+          }}
+        />
+      </label>
+      <label style={labelStyle}>
         Category
         <Combobox
           options={[NO_CATEGORY, ...categories]}
@@ -118,6 +131,7 @@ export function AddExpenseSheet({
     envelopeId: envelopes[0]?.id ?? "",
     accountId: accounts[0]?.id ?? "",
     amountText: "",
+    descriptionText: "",
     categoryId: "",
   });
 
@@ -168,7 +182,8 @@ export function AddExpenseSheet({
   }
 
   async function handleSave() {
-    const { envelopeId, accountId, amountText, categoryId } = formRef.current;
+    const { envelopeId, accountId, amountText, descriptionText, categoryId } =
+      formRef.current;
     const amountMajor = Number(amountText);
     if (
       !envelopeId ||
@@ -188,6 +203,7 @@ export function AddExpenseSheet({
       accountId,
       amountMinor,
       occurredAt: today(),
+      description: descriptionText.trim() || undefined,
       categoryId: categoryId || undefined,
     });
     if (!result.ok) {

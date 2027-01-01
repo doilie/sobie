@@ -17,6 +17,7 @@ type FormState = {
   envelopeId: string;
   accountId: string;
   amountText: string;
+  descriptionText: string;
 };
 
 function today(): string {
@@ -70,6 +71,18 @@ function Fields({
           }}
         />
       </label>
+      <label style={labelStyle}>
+        Description
+        <input
+          style={inputStyle}
+          type="text"
+          maxLength={200}
+          defaultValue={initial.descriptionText}
+          onChange={(e) => {
+            formRef.current.descriptionText = e.target.value;
+          }}
+        />
+      </label>
     </div>
   );
 }
@@ -92,6 +105,7 @@ export function AddMoneySheet({
     envelopeId: envelopes[0]?.id ?? "",
     accountId: accounts[0]?.id ?? "",
     amountText: "",
+    descriptionText: "",
   });
 
   function syncDefaults() {
@@ -126,7 +140,8 @@ export function AddMoneySheet({
   }
 
   async function handleSave() {
-    const { envelopeId, accountId, amountText } = formRef.current;
+    const { envelopeId, accountId, amountText, descriptionText } =
+      formRef.current;
     const amountMajor = Number(amountText);
     if (
       !envelopeId ||
@@ -146,6 +161,7 @@ export function AddMoneySheet({
       accountId,
       amountMinor,
       occurredAt: today(),
+      description: descriptionText.trim() || undefined,
     });
     if (!result.ok) {
       openForm(result.reason);

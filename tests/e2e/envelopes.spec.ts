@@ -104,18 +104,20 @@ test("adding money from the Envelopes screen credits the chosen envelope and acc
     await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "Add money", exact: true }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("25000");
+    await page.getByRole("textbox", { name: "Description" }).fill("Bonus");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Money added.");
 
     const { data: transaction } = await admin
       .from("transactions")
-      .select("kind, amount, envelope_id, account_id")
+      .select("kind, amount, envelope_id, account_id, description")
       .eq("household_id", householdId)
       .eq("kind", "add_money")
       .single();
     expect(transaction?.envelope_id).toBe(envelopeId);
     expect(transaction?.account_id).toBe(accountId);
     expect(transaction?.amount).toBe(2500000);
+    expect(transaction?.description).toBe("Bonus");
   } finally {
     await deleteTestUser(admin, userId);
   }
@@ -149,18 +151,20 @@ test("adding an expense from the Envelopes screen debits the chosen envelope and
       .getByRole("button", { name: "Add expense", exact: true })
       .click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("1200");
+    await page.getByRole("textbox", { name: "Description" }).fill("Car repair");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Spending logged.");
 
     const { data: transaction } = await admin
       .from("transactions")
-      .select("kind, amount, envelope_id, account_id")
+      .select("kind, amount, envelope_id, account_id, description")
       .eq("household_id", householdId)
       .eq("kind", "spend")
       .single();
     expect(transaction?.envelope_id).toBe(envelopeId);
     expect(transaction?.account_id).toBe(accountId);
     expect(transaction?.amount).toBe(-120000);
+    expect(transaction?.description).toBe("Car repair");
   } finally {
     await deleteTestUser(admin, userId);
   }
@@ -289,18 +293,20 @@ test("the Add money icon credits the chosen account without opening the fund fir
       .getByRole("button", { name: "Add money \u00b7 Emergency" })
       .click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("2000");
+    await page.getByRole("textbox", { name: "Description" }).fill("Tax refund");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Money added.");
 
     const { data: addRows } = await admin
       .from("transactions")
-      .select("envelope_id, account_id, amount, kind")
+      .select("envelope_id, account_id, amount, kind, description")
       .eq("household_id", householdId)
       .eq("kind", "add_money");
     expect(addRows).toHaveLength(2);
     const newRow = addRows!.find((r) => r.amount === 200000);
     expect(newRow?.envelope_id).toBe(envelopeId);
     expect(newRow?.account_id).toBe(accountId);
+    expect(newRow?.description).toBe("Tax refund");
   } finally {
     await deleteTestUser(admin, userId);
   }
