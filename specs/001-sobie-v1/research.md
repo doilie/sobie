@@ -74,6 +74,12 @@
 - **Rationale**: Matches constitution IX and the CI requirement (constitution: "Tests ... run in CI on every pull request"). Running `tests/db` against the local Supabase stack (not a shared dev project) keeps CI deterministic and avoids cross-PR interference.
 - **Alternatives considered**: Mocking the Supabase client for RLS tests — rejected; RLS correctness can only be proven against real Postgres policies, not a mock.
 
+## 13. Future Spendable release
+
+- **Decision**: Releasing a Future Spendable envelope's balance into its target spendable is a manual, owner-triggered action (`releaseFutureSpendable`, FS-2), not a scheduled job. `envelopes.release_offset_days` only computes the *planned* `release_on` date stamped on the inflow transaction (FS-1), which the forecast (FS-3) reads; nothing reads it to move money automatically.
+- **Rationale**: The owner transfers the matching money between their own real bank accounts by hand and on their own timing, then reflects that in Sobie afterward - a cron job moving ledger money on a fixed schedule would drift out of sync with reality and double-book nothing, but would still be the wrong money-handling story for how this actually gets used. This also sidesteps needing any "already released" state beyond what the envelope's ordinary per-account ledger balance already tells you (§9's purge job is an unrelated, genuinely date-triggered case - the owner's household isn't the one doing that transfer by hand).
+- **Alternatives considered**: A daily `pg_cron` job mirroring §9's account-purge pattern, matching FS-2's original "once that date arrives" wording - rejected after the owner clarified they always do the real transfer manually, which made the date a plan to release against rather than a trigger to act on.
+
 ## Open questions carried into tasks
 
 These don't block planning but should be settled while writing the specific task's tests:

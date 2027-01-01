@@ -34,6 +34,12 @@ Money fields in inputs/outputs are minor units (`amountMinor: number`) plus a `c
 | `tickTransfer` | `{ transferId }` | `{ ok }` | — | PB-3 |
 | `undoMoveToActual` | `{ payrollId }` | `{ ok }` (reverses every envelope fill and clears `movedAt`) | window expired | PB-3, PB-4, IV |
 
+## Future spendable (US6)
+
+| Action | Input | Output | Refusals | Rule IDs |
+| --- | --- | --- | --- | --- |
+| `releaseFutureSpendable` | `{ envelopeId, occurredOn, lines: { accountId, amountMinor, toAccountId }[] }` (one line per source account being released this time, each independently amount- and destination-routable; `toAccountId` defaults to `accountId` client-side) | `{ ok }` (writes one linked transaction pair per line, dated `occurredOn`) | a line's `amountMinor` exceeds that account's current balance in the envelope | FS-2 |
+
 ## Cards (US4)
 
 | Action | Input | Output | Refusals | Rule IDs |
