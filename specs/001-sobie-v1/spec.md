@@ -128,6 +128,7 @@ As the owner, a budget item can target an Advance Budget envelope instead of a s
 - A new household starts with no currencies; the Setup guide offers adding one before an account can be created, since an account needs an existing currency to reference (EN-3).
 - Adding money (SP-6) can target any envelope, fund included, not only a spendable one, so a fund envelope can be seeded with its first balance with nothing to move from yet (EN-1).
 - The Envelopes screen's "move between envelopes" is available with no payroll set up; it only needs an envelope with a balance and another envelope in the same account (EN-2).
+- A fund row's Move icon disables whichever of its two tabs doesn't apply - "Between accounts" needs the envelope to hold money in at least two accounts, "To envelope" needs at least one other envelope - and opens on the other tab when one is disabled (EN-6).
 - Offline: screens say the app is offline and block saves.
 - A dropdown for picking an existing item (card, envelope, account, category, bank, budget item) with no text typed shows every option; typed text that matches nothing shows no options (UX-1).
 - Typing a category name that already exists, compared without regard to case or surrounding spaces, picks the existing category instead of creating a duplicate (UX-2).
@@ -160,6 +161,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 | EN-3 | Each currency has a symbol, a rate to pesos you type in, and 0 to 3 decimals. | A JPY account with 0 decimals shows ¥12,000 and converts at your rate. |
 | EN-4 | The base currency and any currency used by an account cannot be deleted. | Deleting PHP or a used USD is refused with a reason. |
 | EN-5 | The Accounts tab lists accounts by bank and the Envelopes tab lists funds by envelope group, totalled in pesos. | Liquid, long-term and invested totals equal the sum of their accounts. |
+| EN-6 | Moving money between two accounts within the same envelope keeps the envelope's total unchanged; both accounts must share a currency. | Moving ₱1,000 from Wallet to GCash within Daily changes no envelope total; a PHP-to-USD move is refused. |
 
 #### Payroll budget
 
@@ -236,7 +238,7 @@ The prototype is the visual reference. Below 900 px wide navigation is a bottom 
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
 | Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist | Edit amounts, add item, reorder sections, move to actual |
 | Accounts | Totals by liquidity, accounts grouped by bank | Add bank, add account |
-| Envelopes | Per-day spendable hero with mood mascot and projection, totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as chips right in the listing, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense (per fund or per fund+account, or any spendable envelope), move between envelopes, tap a fund for its full transaction history, add payday (when none is set yet) |
+| Envelopes | Per-day spendable hero with mood mascot and projection, totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as plain subtotal lines, four action icons per fund row, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense, move (between the fund's own accounts, or to another envelope), view transactions - all four scoped to the fund row's own envelope, plus the screen-wide add money, add expense and move between envelopes, add payday (when none is set yet) |
 | More | History, Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
 | Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): add transaction, card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
 

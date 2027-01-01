@@ -340,6 +340,15 @@ export default async function EnvelopesPage() {
         groups={groups}
         spendableEnvelopes={spendableRows}
         spendableTotal={money(spendableTotalMinor)}
+        accounts={(accounts ?? []).map((a) => ({
+          id: a.id,
+          name: a.name,
+          currency: a.currency,
+        }))}
+        allEnvelopes={(envelopes ?? []).map((e) => ({
+          id: e.id,
+          name: e.name,
+        }))}
         currencyDecimals={Object.fromEntries(
           (currencies ?? []).map((c) => [c.code, c.decimals]),
         )}
