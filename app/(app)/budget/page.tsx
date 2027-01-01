@@ -7,8 +7,34 @@ import {
   type PayrollOption,
   type TransferRow,
 } from "@/components/budget/BudgetBoard";
+import {
+  RolloverSheet,
+  type RolloverLineDisplay,
+} from "@/components/spend/rollover-sheet";
+import {
+  envelopeAccountBreakdown,
+  type Transaction as LedgerTransaction,
+} from "@/lib/engine/ledger";
+import { formatMoney, type Money } from "@/lib/engine/money";
 import { leftover, type BudgetItem } from "@/lib/engine/payroll";
+import {
+  buildSpendingPeriods,
+  currentPeriod,
+  type SpendingPeriod,
+} from "@/lib/engine/periods";
+import {
+  planRollover,
+  type SpendableEnvelope as RolloverEnvelope,
+} from "@/lib/engine/rollover";
 import { createClient } from "@/lib/supabase/server";
+
+function formatPeriodLabel(period: SpendingPeriod): string {
+  const fmt = new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+  });
+  return `${fmt.format(new Date(period.start))} \u2013 ${fmt.format(new Date(period.end))}`;
+}
 
 export default async function BudgetPage({
   searchParams,
@@ -53,6 +79,8 @@ export default async function BudgetPage({
     payrolls.find((p) => p.moved_at === null) ??
     payrolls[0];
 
+  const today = new Date().toISOString().slice(0, 10);
+
   const [
     { data: sections },
     { data: income },
@@ -60,6 +88,7 @@ export default async function BudgetPage({
     { data: envelopes },
     { data: currencies },
     { data: transfers },
+    { data: transactions },
   ] = await Promise.all([
     supabase
       .from("budget_sections")
@@ -72,12 +101,17 @@ export default async function BudgetPage({
       .eq("payroll_id", selectedPayroll.id)
       .order("created_at"),
     supabase.from("accounts").select("id, name, currency"),
-    supabase.from("envelopes").select("id, name, kind"),
+    supabase
+      .from("envelopes")
+      .select("id, name, kind, rolls_into_envelope_id, rolls_into_account_id"),
     supabase.from("currencies").select("code, symbol, decimals"),
     supabase
       .from("transfers")
       .select("id, from_account_id, to_account_id, amount, done_at")
       .eq("payroll_id", selectedPayroll.id),
+    supabase
+      .from("transactions")
+      .select("account_id, envelope_id, amount, currency"),
   ]);
 
   const sectionIds = (sections ?? []).map((s) => s.id);
@@ -144,6 +178,80 @@ export default async function BudgetPage({
     done: t.done_at !== null,
   }));
 
+  // T113: the rollover action moved here from Spend, alongside the payday management it was
+  // already grouped with on this screen - same planRollover/RolloverSheet logic, just ported.
+  const envelopeNameById = new Map(
+    (envelopes ?? []).map((e) => [e.id, e.name]),
+  );
+  const formatAnyMoney = (amount: Money) => {
+    const meta = (currencies ?? []).find((c) => c.code === amount.currency);
+    return meta ? formatMoney(amount, meta) : String(amount.amountMinor);
+  };
+  const ledgerTransactions: LedgerTransaction[] = (transactions ?? []).map(
+    (t) => ({
+      accountId: t.account_id,
+      envelopeId: t.envelope_id,
+      amountMinor: t.amount,
+      currency: t.currency,
+    }),
+  );
+  const periods = buildSpendingPeriods(
+    payrolls.map((p) => ({ date: p.pay_date })),
+    today,
+  );
+  let rollover: {
+    periodId: string;
+    periodLabel: string;
+    plan: ReturnType<typeof planRollover>;
+    lines: RolloverLineDisplay[];
+  } | null = null;
+  try {
+    const period = currentPeriod(periods, today);
+    const currentIndex = periods.findIndex((p) => p.start === period.start);
+    const previousPeriod = currentIndex > 0 ? periods[currentIndex - 1] : null;
+    if (previousPeriod) {
+      const { data: existingRollover } = await supabase
+        .from("rollovers")
+        .select("id")
+        .eq("period_end", previousPeriod.end)
+        .maybeSingle();
+      if (!existingRollover) {
+        const rolloverEnvelopes: RolloverEnvelope[] = (envelopes ?? []).map(
+          (e) => ({
+            id: e.id,
+            rollsIntoEnvelopeId: e.rolls_into_envelope_id,
+            rollsIntoAccountId: e.rolls_into_account_id,
+            accountBalances: envelopeAccountBreakdown(e.id, ledgerTransactions),
+          }),
+        );
+        const plan = planRollover(previousPeriod, rolloverEnvelopes);
+        if (plan.lines.length > 0) {
+          rollover = {
+            periodId: previousPeriod.end,
+            periodLabel: formatPeriodLabel(previousPeriod),
+            plan,
+            lines: plan.lines.map((line) => {
+              const fromEnvelope =
+                envelopeNameById.get(line.envelopeId) ?? line.envelopeId;
+              const toEnvelope =
+                envelopeNameById.get(line.toEnvelopeId) ?? line.toEnvelopeId;
+              const fromAccount =
+                accountNameById.get(line.accountId) ?? line.accountId;
+              const toAccount =
+                accountNameById.get(line.toAccountId) ?? line.toAccountId;
+              return {
+                label: `${fromEnvelope} (${fromAccount}) \u2192 ${toEnvelope} (${toAccount})`,
+                amountFormatted: formatAnyMoney(line.amount),
+              };
+            }),
+          };
+        }
+      }
+    }
+  } catch {
+    rollover = null;
+  }
+
   return (
     <div
       style={{
@@ -162,6 +270,16 @@ export default async function BudgetPage({
       >
         Budget
       </h1>
+      {rollover && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <RolloverSheet
+            periodId={rollover.periodId}
+            periodLabel={rollover.periodLabel}
+            plan={rollover.plan}
+            lines={rollover.lines}
+          />
+        </div>
+      )}
       <BudgetBoard
         payrolls={payrollOptions}
         selectedPayrollId={selectedPayroll.id}
