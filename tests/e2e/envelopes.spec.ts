@@ -3,6 +3,7 @@ import {
   deleteTestUser,
   seedFundEnvelope,
   seedFundEnvelopePair,
+  seedFundEnvelopeTwoAccounts,
   seedSpendableHousehold,
   signInNewUser,
 } from "./helpers/household";
@@ -19,7 +20,7 @@ test("moving money between envelopes debits one and credits the other, same acco
 
   try {
     await page.goto(`${baseURL}/envelopes`);
-    await page.getByRole("button", { name: "Move money" }).click();
+    await page.getByRole("button", { name: "Move money", exact: true }).click();
 
     const fromCombobox = page.getByRole("combobox", { name: "From envelope" });
     await fromCombobox.click();
@@ -61,7 +62,7 @@ test("moving more than the source envelope holds is refused (EN-2)", async ({
 
   try {
     await page.goto(`${baseURL}/envelopes`);
-    await page.getByRole("button", { name: "Move money" }).click();
+    await page.getByRole("button", { name: "Move money", exact: true }).click();
 
     const fromCombobox = page.getByRole("combobox", { name: "From envelope" });
     await fromCombobox.click();
@@ -101,7 +102,7 @@ test("adding money from the Envelopes screen credits the chosen envelope and acc
 
   try {
     await page.goto(`${baseURL}/envelopes`);
-    await page.getByRole("button", { name: "Add money" }).click();
+    await page.getByRole("button", { name: "Add money", exact: true }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("25000");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Money added.");
@@ -144,7 +145,9 @@ test("adding an expense from the Envelopes screen debits the chosen envelope and
 
   try {
     await page.goto(`${baseURL}/envelopes`);
-    await page.getByRole("button", { name: "Add expense" }).click();
+    await page
+      .getByRole("button", { name: "Add expense", exact: true })
+      .click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("1200");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Spending logged.");
@@ -199,17 +202,20 @@ test("tapping a fund shows every transaction, including money added in (EN-1)", 
 
   try {
     await page.goto(`${baseURL}/envelopes`);
-    await page.getByRole("button", { name: "Emergency" }).click();
+    await page
+      .getByRole("button", { name: "View transactions \u00b7 Emergency" })
+      .click();
     await expect(page.getByRole("dialog")).toContainText("Car repair");
     await expect(page.getByRole("dialog")).toContainText("Starting balance");
+    await expect(page.getByRole("dialog")).not.toContainText("By account");
   } finally {
     await deleteTestUser(admin, userId);
   }
 });
 
-// EN-1: a fund's pop-up also lists its per-account balances (T105) - tapping one opens a sheet
-// that can add money or log an expense for that specific envelope+account.
-test("tapping a fund's account row logs an expense for that account (EN-1)", async ({
+// EN-1: T112 replaced the fund's per-account chip with an Add expense icon on its row, scoped
+// to that envelope with an Account dropdown instead of a single pre-picked account.
+test("the Add expense icon logs an expense for the chosen account (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -231,10 +237,12 @@ test("tapping a fund's account row logs an expense for that account (EN-1)", asy
 
   try {
     await page.goto(`${baseURL}/envelopes`);
-    await page.getByRole("button", { name: "Emergency" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: "BDO Optimum" }).click();
-    await page.getByRole("tab", { name: "Add expense" }).click();
+    await page
+      .getByRole("button", { name: "Add expense \u00b7 Emergency" })
+      .click();
+    await expect(page.getByRole("combobox", { name: "Account" })).toHaveValue(
+      "BDO Optimum",
+    );
     await page.getByRole("spinbutton", { name: "Amount" }).fill("1000");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Spending logged.");
@@ -253,9 +261,9 @@ test("tapping a fund's account row logs an expense for that account (EN-1)", asy
   }
 });
 
-// EN-1: an envelope's per-account chip also shows right in the Envelopes group listing (T107) -
-// no need to tap into the fund's detail sheet first.
-test("a fund's account chip in the Envelopes listing adds money without opening the fund first (EN-1)", async ({
+// EN-1: T112 replaced the fund's per-account chip with an Add money icon on its row, scoped to
+// that envelope with an Account dropdown - no need to open the detail sheet first.
+test("the Add money icon credits the chosen account without opening the fund first (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -277,7 +285,9 @@ test("a fund's account chip in the Envelopes listing adds money without opening 
 
   try {
     await page.goto(`${baseURL}/envelopes`);
-    await page.getByRole("button", { name: "BDO Optimum" }).click();
+    await page
+      .getByRole("button", { name: "Add money \u00b7 Emergency" })
+      .click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("2000");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Money added.");
@@ -291,6 +301,111 @@ test("a fund's account chip in the Envelopes listing adds money without opening 
     const newRow = addRows!.find((r) => r.amount === 200000);
     expect(newRow?.envelope_id).toBe(envelopeId);
     expect(newRow?.account_id).toBe(accountId);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-6: the Move icon's "Between accounts" tab (new moveBetweenAccounts) moves money within the
+// same envelope from one of its accounts to another, keeping the envelope's own total unchanged.
+test("the Move icon's Between accounts tab moves money within the same envelope (EN-6)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { fromAccountId, toAccountId, envelopeId } =
+    await seedFundEnvelopeTwoAccounts(admin, householdId);
+
+  try {
+    await page.goto(`${baseURL}/envelopes`);
+    await page
+      .getByRole("button", { name: "Move money \u00b7 Emergency" })
+      .click();
+    await expect(
+      page.getByRole("tab", { name: "Between accounts" }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    const toCombobox = page.getByRole("combobox", { name: "To account" });
+    await toCombobox.click();
+    await toCombobox.fill("BPI");
+    await page.getByRole("option", { name: "BPI" }).click();
+
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("1000");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Money moved.");
+
+    const { data: rows } = await admin
+      .from("transactions")
+      .select("envelope_id, account_id, amount, kind")
+      .eq("household_id", householdId)
+      .eq("kind", "transfer");
+    expect(rows).toHaveLength(2);
+    expect(rows!.every((r) => r.envelope_id === envelopeId)).toBe(true);
+    const fromRow = rows!.find((r) => r.account_id === fromAccountId);
+    const toRow = rows!.find((r) => r.account_id === toAccountId);
+    expect(fromRow?.amount).toBe(-100000);
+    expect(toRow?.amount).toBe(100000);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-6: moving more than the source account actually holds for that envelope is refused.
+test("the Move icon's Between accounts tab refuses a move bigger than the source holds (EN-6)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  await seedFundEnvelopeTwoAccounts(admin, householdId);
+
+  try {
+    await page.goto(`${baseURL}/envelopes`);
+    await page
+      .getByRole("button", { name: "Move money \u00b7 Emergency" })
+      .click();
+
+    const toCombobox = page.getByRole("combobox", { name: "To account" });
+    await toCombobox.click();
+    await toCombobox.fill("BPI");
+    await page.getByRole("option", { name: "BPI" }).click();
+
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("999999");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "insufficient balance",
+    );
+
+    const { count } = await admin
+      .from("transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("household_id", householdId)
+      .eq("kind", "transfer");
+    expect(count).toBe(0);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-6: with only one account, the Move icon's "Between accounts" tab has nothing to move
+// between, so it's disabled and the sheet opens on "To envelope" instead.
+test("the Move icon disables Between accounts when the fund holds only one account (EN-6)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  await seedFundEnvelopePair(admin, householdId);
+
+  try {
+    await page.goto(`${baseURL}/envelopes`);
+    await page
+      .getByRole("button", { name: "Move money \u00b7 Emergency" })
+      .click();
+    await expect(
+      page.getByRole("tab", { name: "Between accounts" }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole("tab", { name: "To envelope" }),
+    ).toHaveAttribute("aria-selected", "true");
   } finally {
     await deleteTestUser(admin, userId);
   }

@@ -99,6 +99,102 @@ export async function moveBetweenEnvelopes(
   return { ok: true, transactionIds: [data[0].id, data[1].id] };
 }
 
+const moveBetweenAccountsSchema = z
+  .object({
+    envelopeId: z.string().uuid(),
+    fromAccountId: z.string().uuid(),
+    toAccountId: z.string().uuid(),
+    amountMinor: z.number().int().positive(),
+  })
+  .refine((v) => v.fromAccountId !== v.toAccountId, {
+    message: "Pick two different accounts.",
+    path: ["toAccountId"],
+  });
+
+type MoveBetweenAccountsResult =
+  | { ok: true; transactionIds: [string, string] }
+  | { ok: false; reason: string };
+
+// EN-6: mirrors moveBetweenEnvelopes but holds the envelope fixed and moves between two of its
+// accounts instead - both sides must share a currency, since a transfer row can't convert.
+export async function moveBetweenAccounts(
+  input: z.infer<typeof moveBetweenAccountsSchema>,
+): Promise<MoveBetweenAccountsResult> {
+  const parsed = moveBetweenAccountsSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, reason: parsed.error.issues[0].message };
+  }
+  const { envelopeId, fromAccountId, toAccountId, amountMinor } = parsed.data;
+  const supabase = await createClient();
+  const householdId = await currentHouseholdId(supabase);
+
+  const { data: accounts, error: accountsError } = await supabase
+    .from("accounts")
+    .select("id, currency")
+    .in("id", [fromAccountId, toAccountId]);
+  if (accountsError) return { ok: false, reason: accountsError.message };
+  const fromAccount = accounts?.find((a) => a.id === fromAccountId);
+  const toAccount = accounts?.find((a) => a.id === toAccountId);
+  if (!fromAccount || !toAccount) {
+    return { ok: false, reason: "Account not found." };
+  }
+  if (fromAccount.currency !== toAccount.currency) {
+    return { ok: false, reason: "Both accounts must use the same currency." };
+  }
+
+  const { data: rows, error: txError } = await supabase
+    .from("transactions")
+    .select("envelope_id, account_id, amount, currency")
+    .eq("envelope_id", envelopeId);
+  if (txError) return { ok: false, reason: txError.message };
+
+  const transactions: Transaction[] = (rows ?? []).map((r) => ({
+    envelopeId: r.envelope_id,
+    accountId: r.account_id,
+    amountMinor: r.amount,
+    currency: r.currency,
+  }));
+  const available =
+    envelopeAccountBreakdown(envelopeId, transactions).find(
+      (b) => b.accountId === fromAccountId,
+    )?.amount.amountMinor ?? 0;
+  if (available < amountMinor) {
+    return { ok: false, reason: "insufficient balance" };
+  }
+
+  const linkId = randomUUID();
+  const today = new Date().toISOString().slice(0, 10);
+  const { data, error } = await supabase
+    .from("transactions")
+    .insert([
+      {
+        household_id: householdId,
+        occurred_at: today,
+        envelope_id: envelopeId,
+        account_id: fromAccountId,
+        amount: -amountMinor,
+        currency: fromAccount.currency,
+        kind: "transfer",
+        description: "Move between accounts",
+        link_id: linkId,
+      },
+      {
+        household_id: householdId,
+        occurred_at: today,
+        envelope_id: envelopeId,
+        account_id: toAccountId,
+        amount: amountMinor,
+        currency: toAccount.currency,
+        kind: "transfer",
+        description: "Move between accounts",
+        link_id: linkId,
+      },
+    ])
+    .select("id");
+  if (error) return { ok: false, reason: error.message };
+  return { ok: true, transactionIds: [data[0].id, data[1].id] };
+}
+
 const createEnvelopeGroupSchema = z.object({
   name: z.string().trim().min(1, "Enter a group name.").max(60),
 });

@@ -278,6 +278,68 @@ export async function seedFundEnvelopePair(
   };
 }
 
+export type FundEnvelopeTwoAccounts = {
+  fromAccountId: string;
+  toAccountId: string;
+  envelopeId: string;
+  fundedAmountMinor: number;
+};
+
+// Seeds one fund envelope holding money in two different accounts - the minimum to test EN-6's
+// moveBetweenAccounts (a successful move and the insufficient-balance refusal), mirroring
+// seedFundEnvelopePair's shape but varying the account instead of the envelope.
+export async function seedFundEnvelopeTwoAccounts(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<FundEnvelopeTwoAccounts> {
+  const { accountId: fromAccountId, envelopeId } = await seedFundEnvelope(
+    admin,
+    householdId,
+  );
+
+  const { data: bank } = await admin
+    .from("banks")
+    .select("id")
+    .eq("household_id", householdId)
+    .single()
+    .throwOnError();
+
+  const { data: toAccount } = await admin
+    .from("accounts")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: "BPI",
+      currency: "PHP",
+      liquidity: "liquid",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const fundedAmountMinor = 5_000_00;
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: new Date().toISOString().slice(0, 10),
+      envelope_id: envelopeId,
+      account_id: fromAccountId,
+      amount: fundedAmountMinor,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  return {
+    fromAccountId,
+    toAccountId: toAccount!.id,
+    envelopeId,
+    fundedAmountMinor,
+  };
+}
+
 export type CardWithCharge = {
   cardId: string;
   cardName: string;
