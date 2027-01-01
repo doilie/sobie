@@ -27,7 +27,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
 - [ ] T004 [P] [US1] Update `lib/budget-colors.ts` and `components/budget/BudgetBoard.tsx`'s
   `COLOR_SWATCH` map to the 8 new section-color hex values (research.md §2), keeping every
   existing color *name* unchanged.
-- [ ] T005 [P] [US1] Update `components/spend/SpendHero.tsx`'s mascot colors to the new
+- [X] T005 [P] [US1] Update `components/spend/SpendHero.tsx`'s mascot colors to the new
   background/accent pair, without changing the mascot's shape or expressions.
 - [ ] T006 [P] [US1] Update shell chrome colors in `components/shell/AppShell.tsx`,
   `components/shell/FormSheet.tsx`, `components/shell/Nav.tsx`, `components/shell/Toast.tsx`,
