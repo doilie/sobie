@@ -17,7 +17,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
 
 ## Phase 2: Sage & Honey colors (US1)
 
-- [ ] T002 [P] [US1] Update `app/globals.css`'s `@theme` token block to the new hex values
+- [X] T002 [P] [US1] Update `app/globals.css`'s `@theme` token block to the new hex values
   (research.md §1/§2): `--color-cream`, `--color-cream-border`, `--color-ink`,
   `--color-ink-strong`, `--color-ink-muted`, `--color-border`, `--color-border-soft`,
   `--color-gold`/`--color-gold-ink`, `--color-green`/`--color-green-light`/`--color-green-bright`,
