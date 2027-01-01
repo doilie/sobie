@@ -10,7 +10,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
 
 ## Phase 1: Setup
 
-- [ ] T001 Amend `.specify/memory/constitution.md`'s "Technology and Constraints" line to drop
+- [X] T001 Amend `.specify/memory/constitution.md`'s "Technology and Constraints" line to drop
   the "cream background, gold actions" call-out (keep the Fredoka/Inter typography half
   unchanged), bump the version (1.0.0 → 1.1.0) and add a dated amendment note - the owner's
   approval for this is the request that started this feature (research.md §3).
