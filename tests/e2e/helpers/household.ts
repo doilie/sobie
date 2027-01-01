@@ -490,3 +490,89 @@ export async function seedPendingRollover(
     previousPeriodEnd: isoDaysFromToday(-6),
   };
 }
+
+export type FutureSpendableBudget = {
+  payrollId: string;
+  futureSpendableEnvelopeId: string;
+  dailyEnvelopeId: string;
+  accountId: string;
+  payDate: string;
+};
+
+// FS-1: a payroll with one budget item targeting a future_spendable envelope (release offset
+// 15 days, releasing into the household's spendable "Daily"), ready to move to actual - inserted
+// directly (bypassing upsertBudgetItem, which can't create a future_spendable item yet, T122)
+// since this seeds T121's moveToActual wiring in isolation, ahead of the UI that will do this.
+export async function seedFutureSpendableBudgetItem(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<FutureSpendableBudget> {
+  const { accountId, envelopeId: dailyEnvelopeId } =
+    await seedSpendableHousehold(admin, householdId);
+
+  const { data: futureSpendableEnvelope } = await admin
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      name: "Future Spendable",
+      kind: "future_spendable",
+      release_target_envelope_id: dailyEnvelopeId,
+      release_offset_days: 15,
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const payDate = isoDaysFromToday(-1);
+  const { data: payroll } = await admin
+    .from("payrolls")
+    .insert({ household_id: householdId, pay_date: payDate })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  await admin
+    .from("payroll_income")
+    .insert({
+      household_id: householdId,
+      payroll_id: payroll!.id,
+      name: "Salary",
+      amount: 1_000_00,
+      account_id: accountId,
+    })
+    .throwOnError();
+
+  const { data: section } = await admin
+    .from("budget_sections")
+    .insert({
+      household_id: householdId,
+      payroll_id: payroll!.id,
+      name: "Staged",
+      sort: 0,
+      color: "Green",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  await admin
+    .from("budget_items")
+    .insert({
+      household_id: householdId,
+      section_id: section!.id,
+      name: "Stage for later",
+      amount: 750_00,
+      target_kind: "future_spendable",
+      target_envelope_id: futureSpendableEnvelope!.id,
+      account_id: accountId,
+    })
+    .throwOnError();
+
+  return {
+    payrollId: payroll!.id,
+    futureSpendableEnvelopeId: futureSpendableEnvelope!.id,
+    dailyEnvelopeId,
+    accountId,
+    payDate,
+  };
+}
