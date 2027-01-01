@@ -124,7 +124,12 @@ const upsertBudgetItemSchema = z
     sectionId: z.string().min(1),
     name: z.string().trim().min(1, "Enter a name."),
     amountMinor: z.number().int().min(0, "Amount can't be negative."),
-    targetKind: z.enum(["envelope", "card_bill", "spendable"]),
+    targetKind: z.enum([
+      "envelope",
+      "card_bill",
+      "spendable",
+      "future_spendable",
+    ]),
     targetEnvelopeId: z.string().min(1).optional(),
     accountId: z.string().min(1, "Choose an account."),
   })
@@ -139,8 +144,8 @@ const upsertBudgetItemSchema = z
 
 export type UpsertBudgetItemInput = z.infer<typeof upsertBudgetItemSchema>;
 
-// PB-1, PB-4, PB-6, VI: card_bill items fund the shared card budget by account only; envelope
-// and spendable items need both their target envelope and their own destination account.
+// PB-1, PB-4, PB-6, VI: card_bill items fund the shared card budget by account only; envelope,
+// spendable and future_spendable items need both their target envelope and their own account.
 export async function upsertBudgetItem(
   input: UpsertBudgetItemInput,
 ): Promise<Result<{ itemId: string }>> {
