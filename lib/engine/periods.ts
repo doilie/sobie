@@ -98,6 +98,31 @@ export function perDayAllowance(
   return { amountMinor: roundHalfUp(totalMinor / daysLeft), currency };
 }
 
+// FS-3: a future period's projected daily rate adds any Future Spendable money planned to
+// release within it, net of amounts already earmarked in that period's own not-yet-moved payroll
+// budget - no "days left" discount the way perDayAllowance has, since the whole period is still
+// ahead of today.
+export function projectedAllowance(
+  period: SpendingPeriod,
+  baselineTotal: Money,
+  pendingReleases: { releaseOn: string; amount: Money }[],
+  notYetMovedBudget: Money,
+): Money {
+  const releasesInPeriodMinor = pendingReleases
+    .filter((r) => r.releaseOn >= period.start && r.releaseOn <= period.end)
+    .reduce((sum, r) => sum + r.amount.amountMinor, 0);
+  const totalMinor =
+    baselineTotal.amountMinor +
+    releasesInPeriodMinor -
+    notYetMovedBudget.amountMinor;
+  const days =
+    daysBetween(parseISODate(period.start), parseISODate(period.end)) + 1;
+  return {
+    amountMinor: roundHalfUp(totalMinor / days),
+    currency: baselineTotal.currency,
+  };
+}
+
 // SP-7: the mood follows the per-day allowance against the low threshold - strictly below is
 // worried, at or above is happy.
 export function mood(perDay: Money, threshold: Money): "happy" | "worried" {

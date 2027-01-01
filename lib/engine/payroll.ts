@@ -6,9 +6,9 @@ import { add, subtract, type Money } from "./money";
 export type BudgetItem = {
   id: string;
   amount: Money;
-  targetKind: "envelope" | "card_bill" | "spendable";
-  // Both set for envelope/spendable items; only accountId set for card_bill (PB-6's shared pool,
-  // no specific envelope).
+  targetKind: "envelope" | "card_bill" | "spendable" | "future_spendable";
+  // Both set for envelope/spendable/future_spendable items; only accountId set for card_bill
+  // (PB-6's shared pool, no specific envelope).
   targetEnvelopeId: string | null;
   accountId: string;
 };
@@ -19,7 +19,15 @@ export type EnvelopeFill = {
   envelopeId: string;
   accountId: string;
   amount: Money;
+  // FS-1: only set for a fill landing in a future_spendable envelope - the planned release date
+  // the forecast (FS-3) looks ahead to, not a trigger for anything (release is manual, FS-2).
+  releaseOn?: string;
 };
+
+function addDaysISO(dateISO: string, days: number): string {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 export type Transfer = {
   fromAccountId: string;
   toAccountId: string;
@@ -50,6 +58,8 @@ export function planMoveToActual(
   leftoverEnvelopeId: string,
   leftoverAccountId: string,
   cardBudgetEnvelopeIds: Record<string, string> = {},
+  payrollDate?: string,
+  futureSpendableOffsetDays: Record<string, number> = {},
 ): { envelopeFills: EnvelopeFill[]; transfers: Transfer[] } {
   const leftoverAmount = leftover(
     income.map((i) => i.amount),
@@ -63,11 +73,17 @@ export function planMoveToActual(
       (item): item is BudgetItem & { targetEnvelopeId: string } =>
         item.targetEnvelopeId !== null,
     )
-    .map((item) => ({
-      envelopeId: item.targetEnvelopeId,
-      accountId: item.accountId,
-      amount: item.amount,
-    }))
+    .map((item) => {
+      const offsetDays = futureSpendableOffsetDays[item.targetEnvelopeId];
+      return {
+        envelopeId: item.targetEnvelopeId,
+        accountId: item.accountId,
+        amount: item.amount,
+        ...(offsetDays !== undefined && payrollDate
+          ? { releaseOn: addDaysISO(payrollDate, offsetDays) }
+          : {}),
+      };
+    })
     .concat(
       items
         .filter(

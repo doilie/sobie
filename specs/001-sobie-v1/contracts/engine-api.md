@@ -36,7 +36,7 @@ Conventions: `Money = { amountMinor: number; currency: string }`. Every function
 
 | Function | Signature | Rule IDs |
 | --- | --- | --- |
-| `planRelease` | `(envelopeId: string, releaseTargetEnvelopeId: string, occurredOn: ISODateTime, lines: { accountId: string; amount: Money; toAccountId: string }[]) => LedgerWrite[]` (pure preview; one negative/positive pair per line, same shape as `rollover.ts`'s `applyRollover` output) | FS-2 |
+| `planRelease` | `(envelopeId: string, releaseTargetEnvelopeId: string, lines: { accountId: string; amount: Money; toAccountId: string }[]) => LedgerWrite[]` (pure preview; one negative/positive pair per line, same shape as `rollover.ts`'s `applyRollover` output; the owner-chosen transfer date is stamped by the server action when inserting, same as `confirmRollover` stamps `occurredAt` today - not part of this pure function, which has no notion of "today") | FS-2 |
 
 ## `rollover.ts`
 
