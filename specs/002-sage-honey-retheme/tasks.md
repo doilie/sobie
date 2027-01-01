@@ -22,7 +22,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
   `--color-ink-strong`, `--color-ink-muted`, `--color-border`, `--color-border-soft`,
   `--color-gold`/`--color-gold-ink`, `--color-green`/`--color-green-light`/`--color-green-bright`,
   `--color-danger`/`--color-danger-strong`, and all 8 `--color-cat-*` tokens.
-- [ ] T003 [P] [US1] Update `components/money/styles.ts`'s `cardStyle`, `inputStyle`,
+- [X] T003 [P] [US1] Update `components/money/styles.ts`'s `cardStyle`, `inputStyle`,
   `labelStyle`, `primaryButtonStyle`, and `secondaryButtonStyle` hex values to match research.md §1.
 - [ ] T004 [P] [US1] Update `lib/budget-colors.ts` and `components/budget/BudgetBoard.tsx`'s
   `COLOR_SWATCH` map to the 8 new section-color hex values (research.md §2), keeping every

@@ -18,7 +18,7 @@ export const inputStyle: CSSProperties = {
   boxSizing: "border-box",
   padding: "12px 14px",
   borderRadius: "14px",
-  border: "1px solid #DAD6CB",
+  border: "1px solid #E4DFD3",
   fontSize: "15px",
   fontFamily: "inherit",
 };
@@ -29,7 +29,7 @@ export const labelStyle: CSSProperties = {
   gap: "6px",
   fontSize: "13px",
   fontWeight: 600,
-  color: "#5B6661",
+  color: "#8A8F8B",
 };
 
 export const primaryButtonStyle: CSSProperties = {
@@ -37,8 +37,8 @@ export const primaryButtonStyle: CSSProperties = {
   borderRadius: "999px",
   minHeight: "44px",
   padding: "10px 18px",
-  background: "#F2B544",
-  color: "#1B1B1F",
+  background: "#F0C37E",
+  color: "#4A3413",
   fontWeight: 700,
   cursor: "pointer",
 };
@@ -46,5 +46,5 @@ export const primaryButtonStyle: CSSProperties = {
 export const secondaryButtonStyle: CSSProperties = {
   ...primaryButtonStyle,
   background: "#FFFFFF",
-  border: "1px solid #DAD6CB",
+  border: "1px solid #E4DFD3",
 };
