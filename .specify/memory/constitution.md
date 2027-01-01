@@ -33,7 +33,7 @@ Every business rule (IDs SP-, EN-, PB-, CC-, AC- in the spec) has unit tests wri
 
 ## Technology and Constraints
 
-- Next.js (App Router) + React + TypeScript, installable as a PWA; Tailwind theme copied from the prototype (cream background, gold actions, Fredoka for numbers and headings, Inter for text).
+- Next.js (App Router) + React + TypeScript, installable as a PWA; Tailwind theme (Fredoka for numbers and headings, Inter for text), color palette as currently approved by the owner (Sage & Honey as of 2027-01-01 - see `specs/002-sage-honey-retheme/`).
 - Supabase: Postgres, Google sign-in only, row-level security. Separate dev and prod projects.
 - Hosting: Vercel. Online only in v1.
 - Tests: Vitest (unit and answer key), Playwright (end-to-end), run in CI on every pull request.
@@ -50,4 +50,11 @@ Every business rule (IDs SP-, EN-, PB-, CC-, AC- in the spec) has unit tests wri
 
 This constitution supersedes all other practices. Amendments need the owner's approval, a note in the spec's decision log, and a version bump below. Every pull request states which principles and rule IDs it touches.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-30 | **Last Amended**: 2026-12-30
+### Amendment log
+
+- **2027-01-01**: dropped the "cream background, gold actions" color call-out from Technology and
+  Constraints (kept Fredoka/Inter typography) - the owner approved moving to the Sage & Honey
+  palette (`specs/002-sage-honey-retheme/`), and the old line would have been flatly wrong once
+  that feature ships.
+
+**Version**: 1.1.0 | **Ratified**: 2026-12-30 | **Last Amended**: 2027-01-01
