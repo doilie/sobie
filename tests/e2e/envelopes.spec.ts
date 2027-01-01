@@ -413,7 +413,7 @@ test("the Move icon disables Between accounts when the fund holds only one accou
 
 // EN-1: a spendable envelope shows read-only on the Envelopes screen (T110) - its balance and
 // per-account lines are visible, but it has no detail sheet or per-account action of its own.
-test("a spendable envelope shows read-only in the Envelopes screen's Spendable section (EN-1)", async ({
+test("a spendable envelope shows the same per-account balances as a fund envelope (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -444,7 +444,40 @@ test("a spendable envelope shows read-only in the Envelopes screen's Spendable s
       .filter({ hasText: "Wallet" })
       .last();
     await expect(dailyRow).toContainText("\u20b11,650.00");
-    await expect(page.getByRole("button", { name: "Daily" })).toHaveCount(0);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-1: T110 made the Spendable section read-only (no action icons); T117 gave its rows the
+// same four icons fund rows already have, so a brand-new spendable envelope (no transactions
+// yet) has a direct way to add to it instead of needing the screen-wide buttons above.
+test("a brand-new spendable envelope's Add money icon credits it, same as a fund envelope (EN-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { accountId, envelopeId } = await seedSpendableHousehold(
+    admin,
+    householdId,
+  );
+
+  try {
+    await page.goto(`${baseURL}/envelopes`);
+    await page.getByRole("button", { name: "Add money \u00b7 Daily" }).click();
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("500");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Money added.");
+
+    const { data: rows } = await admin
+      .from("transactions")
+      .select("envelope_id, account_id, amount, kind")
+      .eq("household_id", householdId)
+      .eq("kind", "add_money");
+    expect(rows).toHaveLength(1);
+    expect(rows![0].envelope_id).toBe(envelopeId);
+    expect(rows![0].account_id).toBe(accountId);
+    expect(rows![0].amount).toBe(50000);
   } finally {
     await deleteTestUser(admin, userId);
   }
