@@ -31,11 +31,11 @@ As the owner, I set up my banks, accounts (each in a currency) and envelopes, an
 
 **Why this priority**: Every other feature reads balances from the ledger. Without it nothing else can be correct.
 
-**Independent Test**: Create accounts and envelopes, record money in and out, and check the Money tab totals and each envelope's per-account amounts. Run the September 2026 answer key and compare balances to the centavo.
+**Independent Test**: Create accounts and envelopes, record money in and out, and check the Accounts and Envelopes tabs' totals and each envelope's per-account amounts. Run the September 2026 answer key and compare balances to the centavo.
 
 **Acceptance Scenarios**:
 
-1. **Given** Emergency holds ₱25,000 in BDO Optimum and ₱40,000 in BPI, **When** I open Money → Funds, **Then** Emergency shows ₱65,000.00 with both accounts listed (EN-1).
+1. **Given** Emergency holds ₱25,000 in BDO Optimum and ₱40,000 in BPI, **When** I open Envelopes, **Then** Emergency shows ₱65,000.00 with both accounts listed (EN-1).
 2. **Given** a JPY account with 0 decimals and a rate of ₱0.39, **When** it holds ¥12,000, **Then** it shows ¥12,000 and counts ₱4,680.00 in peso totals (EN-3).
 3. **Given** the September 2026 fixtures, **When** the engine replays them, **Then** every account and envelope balance equals the spreadsheet's month-end figure.
 
@@ -143,7 +143,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 | EN-2 | Moving money between envelopes keeps each account's total unchanged unless a bank transfer is recorded. | Moving ₱1,000 from Savings to Travel in the same account changes no account total. |
 | EN-3 | Each currency has a symbol, a rate to pesos you type in, and 0 to 3 decimals. | A JPY account with 0 decimals shows ¥12,000 and converts at your rate. |
 | EN-4 | The base currency and any currency used by an account cannot be deleted. | Deleting PHP or a used USD is refused with a reason. |
-| EN-5 | The Money tab lists accounts by bank and funds by envelope group, totalled in pesos. | Liquid, long-term and invested totals equal the sum of their accounts. |
+| EN-5 | The Accounts tab lists accounts by bank and the Envelopes tab lists funds by envelope group, totalled in pesos. | Liquid, long-term and invested totals equal the sum of their accounts. |
 
 #### Payroll budget
 
@@ -203,7 +203,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 
 ## UI
 
-The prototype is the visual reference. Below 900 px wide navigation is a bottom bar (Spend · Cards · Budget · Money · More); at 900 px and above it is a dark sidebar. All amounts show the currency's decimals. Every action that moves money shows a toast with Undo.
+The prototype is the visual reference. Below 900 px wide navigation is a bottom bar (Spend · Cards · Budget · Accounts · Envelopes · More); at 900 px and above it is a dark sidebar. T103 split the prototype's single combined Money tab into Accounts and Envelopes, so that tab and its icon are a deviation from the prototype rather than a copy of it - everything else still matches. All amounts show the currency's decimals. Every action that moves money shows a toast with Undo.
 
 | Screen | Holds | Main actions |
 | --- | --- | --- |
@@ -211,7 +211,8 @@ The prototype is the visual reference. Below 900 px wide navigation is a bottom 
 | Spend | Per-day hero with mood mascot and projection, spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending, roll over |
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
 | Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist | Edit amounts, add item, reorder sections, move to actual |
-| Money | Accounts and Funds views, totals by liquidity and fund group | Add account, add money, move between envelopes, tap a fund for its expenses |
+| Accounts | Totals by liquidity, accounts grouped by bank | Add bank, add account |
+| Envelopes | Totals by liquidity and fund group, funds grouped by envelope group | Add money, move between envelopes, tap a fund for its expenses |
 | More | History, Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
 | Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): add transaction, card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
 

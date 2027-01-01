@@ -5,7 +5,14 @@ import type { ReactNode } from "react";
 import { AppShell } from "./AppShell";
 import type { TabKey } from "./types";
 
-const TAB_KEYS: TabKey[] = ["spend", "cards", "budget", "money", "more"];
+const TAB_KEYS: TabKey[] = [
+  "spend",
+  "cards",
+  "budget",
+  "accounts",
+  "envelopes",
+  "more",
+];
 
 function tabFromPathname(pathname: string): TabKey {
   const segment = pathname.split("/")[1];

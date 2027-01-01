@@ -11,14 +11,14 @@ type EnvelopeRow = {
   formattedBalance: string;
 };
 
-export type FundGroup = {
+export type EnvelopeGroup = {
   id: string;
   name: string;
   formattedTotal: string;
   envelopes: EnvelopeRow[];
 };
 
-export function FundsView({ groups }: { groups: FundGroup[] }) {
+export function EnvelopesView({ groups }: { groups: EnvelopeGroup[] }) {
   const { openSheet, closeSheet } = useShell();
 
   function openExpenses(envelope: EnvelopeRow) {
@@ -50,7 +50,7 @@ export function FundsView({ groups }: { groups: FundGroup[] }) {
           margin: 0,
         }}
       >
-        Funds
+        Envelopes
       </h1>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
@@ -91,7 +91,7 @@ export function FundsView({ groups }: { groups: FundGroup[] }) {
           </div>
         ))}
         {groups.length === 0 && (
-          <p style={{ color: "#5B6661" }}>No funds yet.</p>
+          <p style={{ color: "#5B6661" }}>No envelopes yet.</p>
         )}
       </div>
     </div>

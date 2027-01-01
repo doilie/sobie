@@ -1,12 +1,12 @@
-import { AccountsView, type BankGroup } from "@/components/money/AccountsView";
 import { AddMoneySheet } from "@/components/money/AddMoneySheet";
-import { FundsView, type FundGroup } from "@/components/money/FundsView";
+import {
+  EnvelopesView,
+  type EnvelopeGroup,
+} from "@/components/money/EnvelopesView";
 import { MoneyHero } from "@/components/money/MoneyHero";
-import { MoneyTabs } from "@/components/money/MoneyTabs";
 import { MoveMoneySheet } from "@/components/money/MoveMoneySheet";
 import type { HistoryEntry } from "@/components/more/history-list";
 import {
-  accountBalance,
   envelopeBalance,
   moneyTabTotals,
   type Account as LedgerAccount,
@@ -30,18 +30,10 @@ function formatDayLabel(dateISO: string, todayISO: string): string {
   }).format(new Date(dateISO));
 }
 
-export default async function MoneyPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tab?: string }>;
-}) {
-  const { tab } = await searchParams;
-  const view = tab === "funds" ? "funds" : "accounts";
-
+export default async function EnvelopesPage() {
   const supabase = await createClient();
 
   const [
-    { data: banks },
     { data: accounts },
     { data: currencies },
     { data: transactions },
@@ -49,10 +41,9 @@ export default async function MoneyPage({
     { data: envelopes },
     { data: categories },
   ] = await Promise.all([
-    supabase.from("banks").select("id, name").order("name"),
     supabase
       .from("accounts")
-      .select("id, name, bank_id, currency, liquidity")
+      .select("id, name, currency, liquidity")
       .order("name"),
     supabase
       .from("currencies")
@@ -93,9 +84,9 @@ export default async function MoneyPage({
       currency: t.currency,
     }),
   );
-  // Only `fund`-kind envelopes belong on the Funds tab (EN-1); spendable/cc_payment/card_budget
-  // envelopes surface on the Spend and Cards tabs instead, so they're excluded here so a shared
-  // envelope_groups row doesn't pull their balances into this view's fund totals.
+  // Only `fund`-kind envelopes belong here (EN-1); spendable/cc_payment/card_budget envelopes
+  // surface on the Spend and Cards screens instead, so they're excluded here so a shared
+  // envelope_groups row doesn't pull their balances into this screen's fund totals.
   const fundEnvelopes = (envelopes ?? []).filter((e) => e.kind === "fund");
   const ledgerFundEnvelopes: EnvelopeRef[] = fundEnvelopes.map((e) => ({
     id: e.id,
@@ -126,108 +117,71 @@ export default async function MoneyPage({
       byLiquidity.invested.amountMinor,
   );
 
-  let body;
-  if (view === "funds") {
-    // EN-1: "a summary of the expenses" means money that left the envelope (amount < 0) - money
-    // added in isn't an expense, so it's excluded from this list.
-    const envelopeRow = (e: (typeof fundEnvelopes)[number]) => {
-      const expenses: HistoryEntry[] = (transactions ?? [])
-        .filter((t) => t.envelope_id === e.id && t.amount < 0)
-        .sort(
-          (a, b) =>
-            b.occurred_at.localeCompare(a.occurred_at) ||
-            b.created_at.localeCompare(a.created_at),
-        )
-        .map((t) => {
-          const account = accountById.get(t.account_id);
-          const categoryName = t.category_id
-            ? (categoryNameById.get(t.category_id) ?? "")
-            : "";
-          const meta = currencyByCode.get(t.currency);
-          return {
-            id: t.id,
-            dateLabel: formatDayLabel(t.occurred_at, today),
-            primary: t.description,
-            secondary: [categoryName, account?.name]
-              .filter(Boolean)
-              .join(" \u00b7 "),
-            amountFormatted: meta
-              ? formatMoney(
-                  { amountMinor: t.amount, currency: t.currency },
-                  meta,
-                )
-              : String(t.amount),
-            negative: true,
-            searchText: [t.description, categoryName, account?.name]
-              .filter(Boolean)
-              .join(" ")
-              .toLowerCase(),
-          };
-        });
-      return {
-        id: e.id,
-        name: e.name,
-        expenses,
-        formattedBalance: money(
-          envelopeBalance(e.id, ledgerTransactions, rates).amountMinor,
-        ),
-      };
+  // EN-1: "a summary of the expenses" means money that left the envelope (amount < 0) - money
+  // added in isn't an expense, so it's excluded from this list.
+  const envelopeRow = (e: (typeof fundEnvelopes)[number]) => {
+    const expenses: HistoryEntry[] = (transactions ?? [])
+      .filter((t) => t.envelope_id === e.id && t.amount < 0)
+      .sort(
+        (a, b) =>
+          b.occurred_at.localeCompare(a.occurred_at) ||
+          b.created_at.localeCompare(a.created_at),
+      )
+      .map((t) => {
+        const account = accountById.get(t.account_id);
+        const categoryName = t.category_id
+          ? (categoryNameById.get(t.category_id) ?? "")
+          : "";
+        const meta = currencyByCode.get(t.currency);
+        return {
+          id: t.id,
+          dateLabel: formatDayLabel(t.occurred_at, today),
+          primary: t.description,
+          secondary: [categoryName, account?.name]
+            .filter(Boolean)
+            .join(" \u00b7 "),
+          amountFormatted: meta
+            ? formatMoney({ amountMinor: t.amount, currency: t.currency }, meta)
+            : String(t.amount),
+          negative: true,
+          searchText: [t.description, categoryName, account?.name]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase(),
+        };
+      });
+    return {
+      id: e.id,
+      name: e.name,
+      expenses,
+      formattedBalance: money(
+        envelopeBalance(e.id, ledgerTransactions, rates).amountMinor,
+      ),
     };
+  };
 
-    // group_id is nullable (set null when its envelope_groups row is deleted), so a fund envelope
-    // can outlive its group; bucket those under "Other" rather than dropping them from view.
-    const groups: FundGroup[] = (envelopeGroups ?? [])
-      .map((group) => ({
-        id: group.id,
-        name: group.name,
-        formattedTotal: money(byFundGroup[group.id]?.amountMinor ?? 0),
+  // group_id is nullable (set null when its envelope_groups row is deleted), so a fund envelope
+  // can outlive its group; bucket those under "Other" rather than dropping them from view.
+  const groups: EnvelopeGroup[] = (envelopeGroups ?? [])
+    .map((group) => ({
+      id: group.id,
+      name: group.name,
+      formattedTotal: money(byFundGroup[group.id]?.amountMinor ?? 0),
+      envelopes: fundEnvelopes
+        .filter((e) => e.group_id === group.id)
+        .map(envelopeRow),
+    }))
+    .concat([
+      {
+        id: "",
+        name: "Other",
+        formattedTotal: money(byFundGroup[""]?.amountMinor ?? 0),
         envelopes: fundEnvelopes
-          .filter((e) => e.group_id === group.id)
+          .filter((e) => e.group_id === null)
           .map(envelopeRow),
-      }))
-      .concat([
-        {
-          id: "",
-          name: "Other",
-          formattedTotal: money(byFundGroup[""]?.amountMinor ?? 0),
-          envelopes: fundEnvelopes
-            .filter((e) => e.group_id === null)
-            .map(envelopeRow),
-        },
-      ])
-      .filter((group) => group.envelopes.length > 0);
-    body = <FundsView groups={groups} />;
-  } else {
-    const bankGroups: BankGroup[] = (banks ?? [])
-      .map((bank) => ({
-        id: bank.id,
-        name: bank.name,
-        accounts: (accounts ?? [])
-          .filter((a) => a.bank_id === bank.id)
-          .map((a) => {
-            const balance = accountBalance(a.id, ledgerTransactions);
-            const meta = currencyByCode.get(a.currency);
-            return {
-              id: a.id,
-              name: a.name,
-              liquidity: a.liquidity as Liquidity,
-              balanceMinor: balance.amountMinor,
-              formattedBalance: meta
-                ? formatMoney(balance, meta)
-                : String(balance.amountMinor),
-            };
-          })
-          .filter((a) => a.balanceMinor !== 0),
-      }))
-      .filter((group) => group.accounts.length > 0);
-    body = (
-      <AccountsView
-        bankGroups={bankGroups}
-        banks={(banks ?? []).map((b) => ({ id: b.id, name: b.name }))}
-        currencies={(currencies ?? []).map((c) => c.code)}
-      />
-    );
-  }
+      },
+    ])
+    .filter((group) => group.envelopes.length > 0);
 
   return (
     <div
@@ -238,7 +192,6 @@ export default async function MoneyPage({
         gap: "18px",
       }}
     >
-      <MoneyTabs active={view} />
       <MoneyHero totals={totals} total={total} />
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
         <AddMoneySheet
@@ -264,7 +217,7 @@ export default async function MoneyPage({
           )}
         />
       </div>
-      {body}
+      <EnvelopesView groups={groups} />
     </div>
   );
 }
