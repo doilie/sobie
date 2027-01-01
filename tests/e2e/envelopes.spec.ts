@@ -17,7 +17,7 @@ test("moving money between envelopes debits one and credits the other, same acco
     await seedFundEnvelopePair(admin, householdId);
 
   try {
-    await page.goto(`${baseURL}/stash`);
+    await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "Move money" }).click();
 
     const fromCombobox = page.getByRole("combobox", { name: "From envelope" });
@@ -59,7 +59,7 @@ test("moving more than the source envelope holds is refused (EN-2)", async ({
   await seedFundEnvelopePair(admin, householdId);
 
   try {
-    await page.goto(`${baseURL}/stash`);
+    await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "Move money" }).click();
 
     const fromCombobox = page.getByRole("combobox", { name: "From envelope" });
@@ -89,9 +89,9 @@ test("moving more than the source envelope holds is refused (EN-2)", async ({
   }
 });
 
-// EN-1/SP-6: the Stash screen can add money to a fund envelope directly, no detour through
+// EN-1/SP-6: the Envelopes screen can add money to a fund envelope directly, no detour through
 // Spend required (T100).
-test("adding money from the Stash screen credits the chosen envelope and account (EN-1)", async ({
+test("adding money from the Envelopes screen credits the chosen envelope and account (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -99,7 +99,7 @@ test("adding money from the Stash screen credits the chosen envelope and account
   const { accountId, envelopeId } = await seedFundEnvelope(admin, householdId);
 
   try {
-    await page.goto(`${baseURL}/stash`);
+    await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "Add money" }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("25000");
     await page.getByRole("button", { name: "Save" }).click();
@@ -119,9 +119,9 @@ test("adding money from the Stash screen credits the chosen envelope and account
   }
 });
 
-// EN-1: the Stash screen can also log an expense directly, no detour through Spend required
+// EN-1: the Envelopes screen can also log an expense directly, no detour through Spend required
 // (T106, the spend-side sibling of T100's Add money).
-test("adding an expense from the Stash screen debits the chosen envelope and account (EN-1)", async ({
+test("adding an expense from the Envelopes screen debits the chosen envelope and account (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -142,7 +142,7 @@ test("adding an expense from the Stash screen debits the chosen envelope and acc
     .throwOnError();
 
   try {
-    await page.goto(`${baseURL}/stash`);
+    await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "Add expense" }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("1200");
     await page.getByRole("button", { name: "Save" }).click();
@@ -162,7 +162,7 @@ test("adding an expense from the Stash screen debits the chosen envelope and acc
   }
 });
 
-// EN-1: a fund row on the Stash screen opens a pop-up with every transaction - money added in
+// EN-1: a fund row on the Envelopes screen opens a pop-up with every transaction - money added in
 // as well as money spent (T105 broadened T102's expenses-only list).
 test("tapping a fund shows every transaction, including money added in (EN-1)", async ({
   page,
@@ -197,7 +197,7 @@ test("tapping a fund shows every transaction, including money added in (EN-1)", 
     .throwOnError();
 
   try {
-    await page.goto(`${baseURL}/stash`);
+    await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "Emergency" }).click();
     await expect(page.getByRole("dialog")).toContainText("Car repair");
     await expect(page.getByRole("dialog")).toContainText("Starting balance");
@@ -229,7 +229,7 @@ test("tapping a fund's account row logs an expense for that account (EN-1)", asy
     .throwOnError();
 
   try {
-    await page.goto(`${baseURL}/stash`);
+    await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "Emergency" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: "BDO Optimum" }).click();
@@ -252,9 +252,9 @@ test("tapping a fund's account row logs an expense for that account (EN-1)", asy
   }
 });
 
-// EN-1: an envelope's per-account chip also shows right in the Stash group listing (T107) - no
-// need to tap into the fund's detail sheet first.
-test("a fund's account chip in the Stash listing adds money without opening the fund first (EN-1)", async ({
+// EN-1: an envelope's per-account chip also shows right in the Envelopes group listing (T107) -
+// no need to tap into the fund's detail sheet first.
+test("a fund's account chip in the Envelopes listing adds money without opening the fund first (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -275,7 +275,7 @@ test("a fund's account chip in the Stash listing adds money without opening the 
     .throwOnError();
 
   try {
-    await page.goto(`${baseURL}/stash`);
+    await page.goto(`${baseURL}/envelopes`);
     await page.getByRole("button", { name: "BDO Optimum" }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("2000");
     await page.getByRole("button", { name: "Save" }).click();

@@ -95,7 +95,7 @@ function AmountFields({
   );
 }
 
-export function StashView({
+export function EnvelopesView({
   groups,
   currencyDecimals,
 }: {
@@ -247,7 +247,7 @@ export function StashView({
           margin: 0,
         }}
       >
-        Stash
+        Envelopes
       </h1>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
