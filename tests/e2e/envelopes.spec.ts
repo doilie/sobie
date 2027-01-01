@@ -3,6 +3,7 @@ import {
   deleteTestUser,
   seedFundEnvelope,
   seedFundEnvelopePair,
+  seedSpendableHousehold,
   signInNewUser,
 } from "./helpers/household";
 
@@ -290,6 +291,45 @@ test("a fund's account chip in the Envelopes listing adds money without opening 
     const newRow = addRows!.find((r) => r.amount === 200000);
     expect(newRow?.envelope_id).toBe(envelopeId);
     expect(newRow?.account_id).toBe(accountId);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-1: a spendable envelope shows read-only on the Envelopes screen (T110) - its balance and
+// per-account lines are visible, but it has no detail sheet or per-account action of its own.
+test("a spendable envelope shows read-only in the Envelopes screen's Spendable section (EN-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { accountId, envelopeId } = await seedSpendableHousehold(
+    admin,
+    householdId,
+  );
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: "2026-06-01",
+      envelope_id: envelopeId,
+      account_id: accountId,
+      amount: 1_650_00,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  try {
+    await page.goto(`${baseURL}/envelopes`);
+    const dailyRow = page
+      .locator("div")
+      .filter({ hasText: "Daily" })
+      .filter({ hasText: "Wallet" })
+      .last();
+    await expect(dailyRow).toContainText("\u20b11,650.00");
+    await expect(page.getByRole("button", { name: "Daily" })).toHaveCount(0);
   } finally {
     await deleteTestUser(admin, userId);
   }
