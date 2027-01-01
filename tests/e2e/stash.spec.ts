@@ -119,9 +119,9 @@ test("adding money from the Stash screen credits the chosen envelope and account
   }
 });
 
-// EN-1: a fund row on the Stash screen opens a list of its expenses (money that left it) - money
-// added in isn't an expense, so it's left out (T102).
-test("tapping a fund shows its expenses, not money added in (EN-1)", async ({
+// EN-1: a fund row on the Stash screen opens a pop-up with every transaction - money added in
+// as well as money spent (T105 broadened T102's expenses-only list).
+test("tapping a fund shows every transaction, including money added in (EN-1)", async ({
   page,
   baseURL,
 }) => {
@@ -157,9 +157,52 @@ test("tapping a fund shows its expenses, not money added in (EN-1)", async ({
     await page.goto(`${baseURL}/stash`);
     await page.getByRole("button", { name: "Emergency" }).click();
     await expect(page.getByRole("dialog")).toContainText("Car repair");
-    await expect(page.getByRole("dialog")).not.toContainText(
-      "Starting balance",
-    );
+    await expect(page.getByRole("dialog")).toContainText("Starting balance");
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-1: a fund's pop-up also lists its per-account balances (T105) - tapping one opens a sheet
+// that can add money or log an expense for that specific envelope+account.
+test("tapping a fund's account row logs an expense for that account (EN-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { accountId, envelopeId } = await seedFundEnvelope(admin, householdId);
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: "2026-06-01",
+      envelope_id: envelopeId,
+      account_id: accountId,
+      amount: 5_000_00,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  try {
+    await page.goto(`${baseURL}/stash`);
+    await page.getByRole("button", { name: "Emergency" }).click();
+    await page.getByRole("button", { name: "BDO Optimum" }).click();
+    await page.getByRole("tab", { name: "Add expense" }).click();
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("1000");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Spending logged.");
+
+    const { data: spendRow } = await admin
+      .from("transactions")
+      .select("envelope_id, account_id, amount, kind")
+      .eq("household_id", householdId)
+      .eq("kind", "spend")
+      .single();
+    expect(spendRow?.envelope_id).toBe(envelopeId);
+    expect(spendRow?.account_id).toBe(accountId);
+    expect(spendRow?.amount).toBe(-100000);
   } finally {
     await deleteTestUser(admin, userId);
   }
