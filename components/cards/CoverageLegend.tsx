@@ -7,17 +7,17 @@ export function CoverageLegend() {
   const rows: { label: string; swatch: CSSProperties }[] = [
     {
       label: "Ready - in an account or envelope now",
-      swatch: { background: "#1D9E75" },
+      swatch: { background: "#4F8F52" },
     },
     {
       label: "Future budget - from a payroll not in the bank yet",
-      swatch: { background: "transparent", border: "2px solid #1D9E75" },
+      swatch: { background: "transparent", border: "2px solid #4F8F52" },
     },
     {
       label: "Not allocated - nothing set aside yet",
       swatch: {
         background:
-          "repeating-linear-gradient(135deg, #D9604A 0 4px, #F3B3A6 4px 8px)",
+          "repeating-linear-gradient(135deg, #C15B43 0 4px, #F6E2DB 4px 8px)",
       },
     },
   ];
@@ -28,7 +28,7 @@ export function CoverageLegend() {
           cursor: "pointer",
           fontSize: "13px",
           fontWeight: 600,
-          color: "#5B6661",
+          color: "#8A8F8B",
           display: "inline-flex",
           alignItems: "center",
           gap: "6px",
@@ -40,7 +40,7 @@ export function CoverageLegend() {
             width: "18px",
             height: "18px",
             borderRadius: "999px",
-            border: "1.5px solid #5B6661",
+            border: "1.5px solid #8A8F8B",
             display: "inline-flex",
             alignItems: "center",
             justifyContent: "center",
@@ -75,7 +75,7 @@ export function CoverageLegend() {
                 ...row.swatch,
               }}
             />
-            <span style={{ fontSize: "13px", color: "#3C4642" }}>
+            <span style={{ fontSize: "13px", color: "#3A3630" }}>
               {row.label}
             </span>
           </div>

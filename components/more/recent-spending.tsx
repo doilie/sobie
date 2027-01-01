@@ -29,7 +29,7 @@ export function RecentSpending({ days }: { days: RecentSpendingDay[] }) {
         Recent spending
       </h2>
       {days.length === 0 ? (
-        <p style={{ margin: 0, color: "#5B6661" }}>No spending yet.</p>
+        <p style={{ margin: 0, color: "#8A8F8B" }}>No spending yet.</p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {days.map((day) => (
@@ -38,7 +38,7 @@ export function RecentSpending({ days }: { days: RecentSpendingDay[] }) {
               style={{ display: "flex", flexDirection: "column", gap: "6px" }}
             >
               <span
-                style={{ fontSize: "12px", fontWeight: 700, color: "#5B6661" }}
+                style={{ fontSize: "12px", fontWeight: 700, color: "#8A8F8B" }}
               >
                 {day.dateLabel}
               </span>
@@ -59,7 +59,7 @@ export function RecentSpending({ days }: { days: RecentSpendingDay[] }) {
                     style={{
                       fontWeight: 700,
                       whiteSpace: "nowrap",
-                      color: entry.negative ? "#16211D" : "#166A52",
+                      color: entry.negative ? "#3A3630" : "#3D6F40",
                     }}
                   >
                     {entry.amountFormatted}

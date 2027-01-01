@@ -176,11 +176,11 @@ export function Combobox({
             padding: "6px",
             listStyle: "none",
             background: "#FFFFFF",
-            border: "1px solid #DAD6CB",
+            border: "1px solid #E4DFD3",
             borderRadius: "14px",
             maxHeight: "220px",
             overflowY: "auto",
-            boxShadow: "0 8px 24px rgba(22, 33, 29, 0.12)",
+            boxShadow: "0 8px 24px rgba(58, 54, 48, 0.12)",
           }}
         >
           {rows.map((opt, idx) => (
@@ -201,8 +201,8 @@ export function Combobox({
                 borderRadius: "10px",
                 fontSize: "14px",
                 cursor: "pointer",
-                background: idx === highlighted ? "#FFF3DC" : "transparent",
-                color: opt.id === CREATE_ID ? "#1F7A4D" : "#16211D",
+                background: idx === highlighted ? "#FAEAD3" : "transparent",
+                color: opt.id === CREATE_ID ? "#3D6F40" : "#3A3630",
               }}
             >
               {opt.id === CREATE_ID
