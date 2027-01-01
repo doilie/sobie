@@ -16,7 +16,7 @@ Sobie is an envelope budgeting web app (PWA) for phone and desktop. v1 covers on
 | --- | --- | --- |
 | Envelopes | Envelopes holding money in several accounts, pending (future) envelopes, moves between envelopes, per-day allowance and projection for spendable envelopes, a recent-spending digest on the History screen | Spending patterns |
 | Payroll budget | Payroll dates, income, budget items, sections, leftover to a spendable, move to actual, transfers checklist, budget lock, rollover with confirm screen | |
-| Future spendable | Budget items that stage payroll money in a Future Spendable envelope before it releases into a spendable on a schedule, and a spendable forecast that looks ahead to that release | |
+| Future spendable | Budget items that stage payroll money in a Future Spendable envelope with a planned release date, a manual Release action the owner uses once they've moved the matching money themselves, and a spendable forecast that looks ahead to the planned release | |
 | Cards | Charges, installments, monthly repeats, Decide later, statements (billed + building up), allocate, mark as paid, per-payroll card budget, CSV export | Advance payments for installments |
 | Money | Accounts and funds views, multiple currencies with your own rates | Fetched exchange rates |
 | Account | Google sign-in, display name, time zone, export, optional import, sign out, delete account (30-day grace) | Shared household budgets with roles |
@@ -105,17 +105,17 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 
 ### User Story 6 - Future Spendable envelopes (Priority: P3)
 
-As the owner, a budget item can target a Future Spendable envelope instead of a spendable directly, so a payroll's planned allocations don't all land in a spendable envelope at once; each amount staged there releases into its target spendable envelope on a schedule, and the spendable forecast looks ahead to that release before it arrives.
+As the owner, a budget item can target a Future Spendable envelope instead of a spendable directly, so a payroll's planned allocations don't all land in a spendable envelope at once; each amount staged there has a planned release date that the spendable forecast looks ahead to, and I release it myself - once I've actually moved the matching money between my own bank accounts - rather than having the app move it on a fixed schedule.
 
 **Why this priority**: Extends payroll budgeting (P3) with how a monthly payroll's money actually gets staged; the daily forecast (P2) needs to see it coming.
 
-**Independent Test**: Move a payroll to actual with a budget item targeting a Future Spendable envelope, confirm the money lands there and not in its eventual spendable; advance past the release date and confirm it moves into the target spendable and account; check the forecast sees it before release.
+**Independent Test**: Move a payroll to actual with a budget item targeting a Future Spendable envelope, confirm the money lands there and not in its eventual spendable; check the forecast sees the planned release before it happens; release it by hand (on a date of my choosing, to whichever accounts I pick) and confirm it moves into the target spendable accordingly.
 
 **Acceptance Scenarios**:
 
-1. **Given** a payroll moved to actual with ₱7,500 budgeted to a Future Spendable envelope releasing into Daily after 15 days, **When** I check Daily right after moving to actual, **Then** Daily is unchanged and the Future Spendable envelope holds ₱7,500 (FS-1).
-2. **Given** that ₱7,500 is due to release on Jan 15, **When** today becomes Jan 15, **Then** it moves from the Future Spendable envelope into Daily in the same account (FS-2).
-3. **Given** ₱7,500 sitting in Future Spendable with 10 days left before release, **When** I open Envelopes, **Then** the forecast for the period it lands in includes that ₱7,500, net of anything already earmarked in that period's not-yet-moved budget, while today's per-day figure is unaffected (FS-3).
+1. **Given** a payroll moved to actual with ₱7,500 budgeted to a Future Spendable envelope with a planned release into Daily after 15 days, **When** I check Daily right after moving to actual, **Then** Daily is unchanged and the Future Spendable envelope holds ₱7,500 (FS-1).
+2. **Given** ₱7,500 sitting in a Future Spendable envelope across two accounts (₱5,000 BDO, ₱2,500 GCash) with nothing released yet, **When** I open its Release sheet, pick a transfer date, and route each account's balance to a target account in Daily (BDO to BDO, GCash to a different account), **Then** each account's balance leaves Future Spendable and lands in the account I chose in Daily, dated as I chose (FS-2).
+3. **Given** ₱7,500 sitting in Future Spendable with a planned release in 10 days, **When** I open Envelopes before releasing it, **Then** the forecast for the period its planned release date falls in includes that ₱7,500, net of anything already earmarked in that period's not-yet-moved budget, while today's per-day figure is unaffected (FS-3).
 
 ### Edge Cases
 
@@ -178,9 +178,9 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 
 | ID | Rule | Acceptance check |
 | --- | --- | --- |
-| FS-1 | A budget item can target a Future Spendable envelope instead of a spendable; moving to actual (PB-3) fills it the same way as any other target, without touching its eventual spendable destination. | Moving to actual with ₱7,500 budgeted to a Future Spendable envelope leaves the target spendable unchanged and the Future Spendable envelope holds ₱7,500. |
-| FS-2 | A Future Spendable envelope names the spendable envelope it releases into and a release offset in days from the triggering payroll date (default 15); once that date arrives, its balance per account moves into that spendable envelope in the same account. | ₱7,500 that entered on a Dec 30 payroll with a 15-day offset releases into Daily on Jan 14. |
-| FS-3 | The spendable forecast (SP-1) looks ahead one period at a time: a period's projected daily rate adds any Future Spendable money due to release within it, net of amounts already earmarked in that period's own not-yet-moved payroll budget; the current period's rate is unaffected by money not yet released. | ₱7,500 not yet released doesn't change today's per-day figure, but the period it lands in shows a higher projected per-day rate. |
+| FS-1 | A budget item can target a Future Spendable envelope instead of a spendable; moving to actual (PB-3) fills it the same way as any other target, without touching its eventual spendable destination. A Future Spendable envelope names the spendable envelope it plans to release into and a release offset in days from the triggering payroll date (default 15), which only sets the planned release date the forecast (FS-3) looks ahead to - it does not move anything by itself. | Moving to actual with ₱7,500 budgeted to a Future Spendable envelope leaves the target spendable unchanged and the Future Spendable envelope holds ₱7,500, planned to release in 15 days. |
+| FS-2 | Release is manual, from a Release sheet on the Future Spendable envelope: one line per account currently holding a balance there, each with its own target-account picker (defaulting to the same account) and a shared, editable transfer date (defaulting to today) for the resulting entries - so releasing can be split across several target accounts in one action, and recorded earlier or later than the planned release date to match when the owner actually moved the matching money between their own bank accounts. | ₱7,500 split ₱5,000 BDO / ₱2,500 GCash releases into Daily with BDO routed to BDO and GCash routed to a different account, dated to whatever transfer date the owner picks. |
+| FS-3 | The spendable forecast (SP-1) looks ahead one period at a time: a period's projected daily rate adds any Future Spendable money with a planned release date inside it and not yet manually released, net of amounts already earmarked in that period's own not-yet-moved payroll budget; the current period's rate is unaffected by money not yet released. | ₱7,500 not yet released doesn't change today's per-day figure, but the period its planned release date falls in shows a higher projected per-day rate. |
 
 #### Cards
 
