@@ -118,3 +118,49 @@ test("adding money from the Money screen credits the chosen envelope and account
     await deleteTestUser(admin, userId);
   }
 });
+
+// EN-1: a fund row on the Money screen opens a list of its expenses (money that left it) - money
+// added in isn't an expense, so it's left out (T102).
+test("tapping a fund shows its expenses, not money added in (EN-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { accountId, envelopeId } = await seedFundEnvelope(admin, householdId);
+  await admin
+    .from("transactions")
+    .insert([
+      {
+        household_id: householdId,
+        occurred_at: "2026-06-01",
+        envelope_id: envelopeId,
+        account_id: accountId,
+        amount: 5_000_00,
+        currency: "PHP",
+        kind: "add_money",
+        description: "Starting balance",
+      },
+      {
+        household_id: householdId,
+        occurred_at: "2026-06-02",
+        envelope_id: envelopeId,
+        account_id: accountId,
+        amount: -1_200_00,
+        currency: "PHP",
+        kind: "spend",
+        description: "Car repair",
+      },
+    ])
+    .throwOnError();
+
+  try {
+    await page.goto(`${baseURL}/money?tab=funds`);
+    await page.getByRole("button", { name: "Emergency" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Car repair");
+    await expect(page.getByRole("dialog")).not.toContainText(
+      "Starting balance",
+    );
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
