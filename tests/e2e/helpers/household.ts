@@ -576,3 +576,152 @@ export async function seedFutureSpendableBudgetItem(
     payDate,
   };
 }
+
+export type PayrollReadyForItems = {
+  payrollId: string;
+  accountId: string;
+  dailyEnvelopeId: string;
+  payDate: string;
+};
+
+// A payroll with income and an empty section, ready for budget items to be added through the
+// UI itself - unlike seedFutureSpendableBudgetItem, this seeds nothing future_spendable-specific,
+// so a test can drive creating that envelope and item through the UI (T122) rather than admin.
+export async function seedPayrollReadyForItems(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<PayrollReadyForItems> {
+  const { accountId, envelopeId: dailyEnvelopeId } =
+    await seedSpendableHousehold(admin, householdId);
+
+  const payDate = isoDaysFromToday(-1);
+  const { data: payroll } = await admin
+    .from("payrolls")
+    .insert({ household_id: householdId, pay_date: payDate })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  await admin
+    .from("payroll_income")
+    .insert({
+      household_id: householdId,
+      payroll_id: payroll!.id,
+      name: "Salary",
+      amount: 1_000_00,
+      account_id: accountId,
+    })
+    .throwOnError();
+
+  await admin
+    .from("budget_sections")
+    .insert({
+      household_id: householdId,
+      payroll_id: payroll!.id,
+      name: "Staged",
+      sort: 0,
+      color: "Green",
+    })
+    .throwOnError();
+
+  return { payrollId: payroll!.id, accountId, dailyEnvelopeId, payDate };
+}
+
+export type FutureSpendableTwoAccounts = {
+  envelopeId: string;
+  targetEnvelopeId: string;
+  account1Id: string;
+  account1Name: string;
+  account2Id: string;
+  account2Name: string;
+  balance1Minor: number;
+  balance2Minor: number;
+};
+
+// FS-2: a Future Spendable envelope already holding a balance split across two accounts - the
+// minimum to test the Release sheet's per-account routing without running a payroll cycle first.
+export async function seedFutureSpendableTwoAccounts(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<FutureSpendableTwoAccounts> {
+  const { accountId: account1Id, envelopeId: targetEnvelopeId } =
+    await seedSpendableHousehold(admin, householdId);
+
+  // The Budget screen only renders past its "add a payday" empty state once a payroll exists -
+  // matches real life, where a staged balance always came from moving some payroll to actual.
+  await admin
+    .from("payrolls")
+    .insert({ household_id: householdId, pay_date: isoDaysFromToday(-16) })
+    .throwOnError();
+
+  const { data: bank } = await admin
+    .from("banks")
+    .select("id")
+    .eq("household_id", householdId)
+    .single()
+    .throwOnError();
+  const { data: account2 } = await admin
+    .from("accounts")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: "GCash",
+      currency: "PHP",
+      liquidity: "liquid",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const { data: envelope } = await admin
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      name: "Future Spendable",
+      kind: "future_spendable",
+      release_target_envelope_id: targetEnvelopeId,
+      release_offset_days: 15,
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const balance1Minor = 5_000_00;
+  const balance2Minor = 2_500_00;
+  await admin
+    .from("transactions")
+    .insert([
+      {
+        household_id: householdId,
+        occurred_at: isoDaysFromToday(-1),
+        envelope_id: envelope!.id,
+        account_id: account1Id,
+        amount: balance1Minor,
+        currency: "PHP",
+        kind: "payroll_fill",
+        description: "Staged",
+      },
+      {
+        household_id: householdId,
+        occurred_at: isoDaysFromToday(-1),
+        envelope_id: envelope!.id,
+        account_id: account2!.id,
+        amount: balance2Minor,
+        currency: "PHP",
+        kind: "payroll_fill",
+        description: "Staged",
+      },
+    ])
+    .throwOnError();
+
+  return {
+    envelopeId: envelope!.id,
+    targetEnvelopeId,
+    account1Id,
+    account1Name: "Wallet",
+    account2Id: account2!.id,
+    account2Name: "GCash",
+    balance1Minor,
+    balance2Minor,
+  };
+}
