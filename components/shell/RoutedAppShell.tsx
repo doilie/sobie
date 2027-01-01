@@ -10,7 +10,7 @@ const TAB_KEYS: TabKey[] = [
   "cards",
   "budget",
   "accounts",
-  "stash",
+  "envelopes",
   "more",
 ];
 
