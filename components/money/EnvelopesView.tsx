@@ -153,6 +153,19 @@ function ViewTransactionsIcon() {
   );
 }
 
+// T119: the active tab used to just reuse the shared amber primaryButtonStyle either way, so
+// toggling modes moved which tab was filled but didn't otherwise say which one you were in.
+// Green matches the credit colour history-list.tsx already uses for incoming money; the form's
+// usual dark stands in for money out rather than inventing a new "expense" colour.
+function amountModeTabStyle(mode: Mode, selected: boolean) {
+  if (!selected) return secondaryButtonStyle;
+  return {
+    ...primaryButtonStyle,
+    background: mode === "add_money" ? "#166A52" : "#1B1B1F",
+    color: "#FFFFFF",
+  };
+}
+
 function EnvelopeAmountFields({
   initial,
   formRef,
@@ -178,9 +191,7 @@ function EnvelopeAmountFields({
             role="tab"
             aria-selected={initial.mode === mode}
             onClick={() => onModeChange(mode)}
-            style={
-              initial.mode === mode ? primaryButtonStyle : secondaryButtonStyle
-            }
+            style={amountModeTabStyle(mode, initial.mode === mode)}
           >
             {mode === "spend" ? "Add expense" : "Add money"}
           </button>
@@ -406,7 +417,7 @@ export function EnvelopesView({
       descriptionText: prior.descriptionText,
     };
     openSheet({
-      title: envelope.name,
+      title: `${mode === "add_money" ? "Add money" : "Add expense"} \u00b7 ${envelope.name}`,
       error,
       saveLabel: "Save",
       onSave: () => void handleEnvelopeAmountSave(envelope),

@@ -244,9 +244,18 @@ test("the Add expense icon logs an expense for the chosen account (EN-1)", async
     await page
       .getByRole("button", { name: "Add expense \u00b7 Emergency" })
       .click();
+    await expect(
+      page.getByRole("dialog", { name: "Add expense \u00b7 Emergency" }),
+    ).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Account" })).toHaveValue(
       "BDO Optimum",
     );
+    // T119: switching the tab re-titles the sheet, not just which tab is filled.
+    await page.getByRole("tab", { name: "Add money" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Add money \u00b7 Emergency" }),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Add expense" }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("1000");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText("Spending logged.");
