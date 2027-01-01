@@ -244,8 +244,9 @@ export default async function EnvelopesPage() {
     0,
   );
 
-  // T111: the per-day spendable forecast moved here from Spend, above the liquidity hero -
-  // same calculation, now driven off this screen's own spendable-envelope/payroll/settings data.
+  // T111: the per-day spendable forecast moved here from Spend - same calculation, now driven
+  // off this screen's own spendable-envelope/payroll/settings data. T116 put it below the
+  // liquidity hero instead of above.
   const balancesForAllowance = spendableEnvelopes.map((e) => ({
     balance: envelopeBalance(e.id, ledgerTransactions, rates),
     pending: isEnvelopePending({ startsOn: e.starts_on ?? undefined }, today),
@@ -282,6 +283,7 @@ export default async function EnvelopesPage() {
         gap: "18px",
       }}
     >
+      <MoneyHero totals={totals} total={total} />
       {heroData ? (
         <SpendHero data={heroData} />
       ) : (
@@ -300,7 +302,6 @@ export default async function EnvelopesPage() {
           <AddPaydayButton />
         </div>
       )}
-      <MoneyHero totals={totals} total={total} />
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
         <AddMoneySheet
           envelopes={(envelopes ?? []).map((e) => ({ id: e.id, name: e.name }))}
