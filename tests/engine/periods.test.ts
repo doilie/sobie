@@ -5,6 +5,7 @@ import {
   isEnvelopePending,
   mood,
   perDayAllowance,
+  projectedAllowance,
 } from "@/lib/engine/periods";
 
 describe("buildSpendingPeriods (SP-3)", () => {
@@ -173,5 +174,79 @@ describe("mood (SP-7)", () => {
     expect(mood({ amountMinor: 50_001, currency: "PHP" }, threshold)).toBe(
       "happy",
     );
+  });
+});
+
+describe("projectedAllowance (FS-3)", () => {
+  const period = { start: "2027-02-01", end: "2027-02-10" }; // 10 days
+
+  it("adds a pending release whose planned date falls within the period", () => {
+    const baseline = { amountMinor: 100_000, currency: "PHP" };
+    const result = projectedAllowance(
+      period,
+      baseline,
+      [
+        {
+          releaseOn: "2027-02-05",
+          amount: { amountMinor: 50_000, currency: "PHP" },
+        },
+      ],
+      { amountMinor: 0, currency: "PHP" },
+    );
+    // (100,000 + 50,000) / 10 days = 15,000
+    expect(result).toEqual({ amountMinor: 15_000, currency: "PHP" });
+  });
+
+  it("ignores a pending release whose planned date falls outside the period", () => {
+    const baseline = { amountMinor: 100_000, currency: "PHP" };
+    const result = projectedAllowance(
+      period,
+      baseline,
+      [
+        {
+          releaseOn: "2027-03-01",
+          amount: { amountMinor: 50_000, currency: "PHP" },
+        },
+      ],
+      { amountMinor: 0, currency: "PHP" },
+    );
+    expect(result).toEqual({ amountMinor: 10_000, currency: "PHP" });
+  });
+
+  it("nets out amounts already earmarked in that period's own not-yet-moved budget", () => {
+    const baseline = { amountMinor: 100_000, currency: "PHP" };
+    const result = projectedAllowance(
+      period,
+      baseline,
+      [
+        {
+          releaseOn: "2027-02-05",
+          amount: { amountMinor: 50_000, currency: "PHP" },
+        },
+      ],
+      { amountMinor: 30_000, currency: "PHP" },
+    );
+    // (100,000 + 50,000 - 30,000) / 10 days = 12,000
+    expect(result).toEqual({ amountMinor: 12_000, currency: "PHP" });
+  });
+
+  it("includes a release landing exactly on the period's start or end date", () => {
+    const baseline = { amountMinor: 0, currency: "PHP" };
+    const result = projectedAllowance(
+      period,
+      baseline,
+      [
+        {
+          releaseOn: "2027-02-01",
+          amount: { amountMinor: 10_000, currency: "PHP" },
+        },
+        {
+          releaseOn: "2027-02-10",
+          amount: { amountMinor: 10_000, currency: "PHP" },
+        },
+      ],
+      { amountMinor: 0, currency: "PHP" },
+    );
+    expect(result).toEqual({ amountMinor: 2_000, currency: "PHP" });
   });
 });
