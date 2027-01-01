@@ -61,7 +61,7 @@ function Hero() {
 }
 
 export default function Home() {
-  const [active, setActive] = useState<TabKey>("spend");
+  const [active, setActive] = useState<TabKey>("envelopes");
 
   return (
     <AppShell active={active} onNavigate={setActive}>

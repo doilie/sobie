@@ -56,5 +56,5 @@ export async function GET(request: Request) {
     );
   }
 
-  return NextResponse.redirect(`${origin}/spend`);
+  return NextResponse.redirect(`${origin}/envelopes`);
 }

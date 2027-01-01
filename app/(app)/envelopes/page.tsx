@@ -1,9 +1,15 @@
 import { AddExpenseSheet } from "@/components/money/AddExpenseSheet";
 import { AddMoneySheet } from "@/components/money/AddMoneySheet";
-import { StashView, type EnvelopeGroup } from "@/components/money/StashView";
+import {
+  EnvelopesView,
+  type EnvelopeGroup,
+} from "@/components/money/EnvelopesView";
 import { MoneyHero } from "@/components/money/MoneyHero";
 import { MoveMoneySheet } from "@/components/money/MoveMoneySheet";
+import { cardStyle } from "@/components/money/styles";
 import type { HistoryEntry } from "@/components/more/history-list";
+import { AddPaydayButton } from "@/components/spend/AddPaydayButton";
+import { SpendHero, type SpendHeroData } from "@/components/spend/SpendHero";
 import {
   envelopeAccountBreakdown,
   envelopeBalance,
@@ -14,7 +20,27 @@ import {
   type Transaction as LedgerTransaction,
 } from "@/lib/engine/ledger";
 import { formatMoney } from "@/lib/engine/money";
+import {
+  buildSpendingPeriods,
+  currentPeriod,
+  isEnvelopePending,
+  mood,
+  perDayAllowance,
+  type SpendingPeriod,
+} from "@/lib/engine/periods";
 import { createClient } from "@/lib/supabase/server";
+
+function daysBetweenISO(fromISO: string, toISO: string): number {
+  return Math.round((Date.parse(toISO) - Date.parse(fromISO)) / 86_400_000);
+}
+
+function formatPeriodLabel(period: SpendingPeriod): string {
+  const fmt = new Intl.DateTimeFormat("en-PH", {
+    month: "short",
+    day: "numeric",
+  });
+  return `${fmt.format(new Date(period.start))} \u2013 ${fmt.format(new Date(period.end))}`;
+}
 
 function formatDayLabel(dateISO: string, todayISO: string): string {
   if (dateISO === todayISO) return "Today";
@@ -29,8 +55,9 @@ function formatDayLabel(dateISO: string, todayISO: string): string {
   }).format(new Date(dateISO));
 }
 
-export default async function StashPage() {
+export default async function EnvelopesPage() {
   const supabase = await createClient();
+  const today = new Date().toISOString().slice(0, 10);
 
   const [
     { data: accounts },
@@ -39,6 +66,8 @@ export default async function StashPage() {
     { data: envelopeGroups },
     { data: envelopes },
     { data: categories },
+    { data: payrolls },
+    { data: settings },
   ] = await Promise.all([
     supabase
       .from("accounts")
@@ -54,8 +83,10 @@ export default async function StashPage() {
         "id, account_id, envelope_id, amount, currency, occurred_at, created_at, description, category_id",
       ),
     supabase.from("envelope_groups").select("id, name, sort").order("sort"),
-    supabase.from("envelopes").select("id, group_id, name, kind"),
+    supabase.from("envelopes").select("id, group_id, name, kind, starts_on"),
     supabase.from("categories").select("id, name"),
+    supabase.from("payrolls").select("pay_date").order("pay_date"),
+    supabase.from("settings").select("low_daily_threshold").maybeSingle(),
   ]);
 
   const rates = (currencies ?? []).map((c) => ({
@@ -68,7 +99,6 @@ export default async function StashPage() {
   const categoryNameById = new Map(
     (categories ?? []).map((c) => [c.id, c.name]),
   );
-  const today = new Date().toISOString().slice(0, 10);
 
   const ledgerAccounts: LedgerAccount[] = (accounts ?? []).map((a) => ({
     id: a.id,
@@ -83,10 +113,14 @@ export default async function StashPage() {
       currency: t.currency,
     }),
   );
-  // Only `fund`-kind envelopes belong here (EN-1); spendable/cc_payment/card_budget envelopes
-  // surface on the Spend and Cards screens instead, so they're excluded here so a shared
-  // envelope_groups row doesn't pull their balances into this screen's fund totals.
+  // Only `fund`-kind envelopes belong in the fund groups below (EN-1); cc_payment/card_budget
+  // envelopes still surface on the Cards screen instead, so they're excluded here so a shared
+  // envelope_groups row doesn't pull their balances into this screen's fund totals. T110 adds
+  // `spendable`-kind envelopes as their own read-only section further down.
   const fundEnvelopes = (envelopes ?? []).filter((e) => e.kind === "fund");
+  const spendableEnvelopes = (envelopes ?? []).filter(
+    (e) => e.kind === "spendable",
+  );
   const ledgerFundEnvelopes: EnvelopeRef[] = fundEnvelopes.map((e) => ({
     id: e.id,
     groupId: e.group_id ?? "",
@@ -200,6 +234,45 @@ export default async function StashPage() {
     ])
     .filter((group) => group.envelopes.length > 0);
 
+  // T110: spendable envelopes show read-only here (same row shape as a fund envelope, reusing
+  // envelopeRow) - adding money or logging an expense against one still goes through this
+  // screen's envelope-agnostic Add money/Add expense buttons above, not a per-row action.
+  const spendableRows = spendableEnvelopes.map(envelopeRow);
+  const spendableTotalMinor = spendableEnvelopes.reduce(
+    (sum, e) =>
+      sum + envelopeBalance(e.id, ledgerTransactions, rates).amountMinor,
+    0,
+  );
+
+  // T111: the per-day spendable forecast moved here from Spend, above the liquidity hero -
+  // same calculation, now driven off this screen's own spendable-envelope/payroll/settings data.
+  const balancesForAllowance = spendableEnvelopes.map((e) => ({
+    balance: envelopeBalance(e.id, ledgerTransactions, rates),
+    pending: isEnvelopePending({ startsOn: e.starts_on ?? undefined }, today),
+  }));
+  const periods = buildSpendingPeriods(
+    (payrolls ?? []).map((p) => ({ date: p.pay_date })),
+    today,
+  );
+  let heroData: SpendHeroData | null = null;
+  try {
+    const period = currentPeriod(periods, today);
+    const perDay = perDayAllowance(balancesForAllowance, period, today);
+    const threshold = {
+      amountMinor: settings?.low_daily_threshold ?? 0,
+      currency: "PHP",
+    };
+    heroData = {
+      mood: mood(perDay, threshold),
+      perDayFormatted: money(perDay.amountMinor),
+      periodLabel: formatPeriodLabel(period),
+      daysElapsed: daysBetweenISO(period.start, today),
+      daysTotal: daysBetweenISO(period.start, period.end) + 1,
+    };
+  } catch {
+    heroData = null;
+  }
+
   return (
     <div
       style={{
@@ -209,6 +282,24 @@ export default async function StashPage() {
         gap: "18px",
       }}
     >
+      {heroData ? (
+        <SpendHero data={heroData} />
+      ) : (
+        <div
+          style={{
+            ...cardStyle,
+            padding: "20px",
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <p style={{ margin: 0, color: "#5B6661" }}>
+            Add your next payday to see today&rsquo;s spendable allowance.
+          </p>
+          <AddPaydayButton />
+        </div>
+      )}
       <MoneyHero totals={totals} total={total} />
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
         <AddMoneySheet
@@ -240,13 +331,25 @@ export default async function StashPage() {
             name: a.name,
             currency: a.currency,
           }))}
+          categories={categories ?? []}
           currencyDecimals={Object.fromEntries(
             (currencies ?? []).map((c) => [c.code, c.decimals]),
           )}
         />
       </div>
-      <StashView
+      <EnvelopesView
         groups={groups}
+        spendableEnvelopes={spendableRows}
+        spendableTotal={money(spendableTotalMinor)}
+        accounts={(accounts ?? []).map((a) => ({
+          id: a.id,
+          name: a.name,
+          currency: a.currency,
+        }))}
+        allEnvelopes={(envelopes ?? []).map((e) => ({
+          id: e.id,
+          name: e.name,
+        }))}
         currencyDecimals={Object.fromEntries(
           (currencies ?? []).map((c) => [c.code, c.decimals]),
         )}

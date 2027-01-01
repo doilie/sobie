@@ -5,20 +5,13 @@ import type { ReactNode } from "react";
 import { AppShell } from "./AppShell";
 import type { TabKey } from "./types";
 
-const TAB_KEYS: TabKey[] = [
-  "spend",
-  "cards",
-  "budget",
-  "accounts",
-  "stash",
-  "more",
-];
+const TAB_KEYS: TabKey[] = ["cards", "budget", "accounts", "envelopes", "more"];
 
 function tabFromPathname(pathname: string): TabKey {
   const segment = pathname.split("/")[1];
   return (TAB_KEYS as string[]).includes(segment)
     ? (segment as TabKey)
-    : "spend";
+    : "envelopes";
 }
 
 // Real routed pages (one per tab, under app/(app)/) drive AppShell from the URL instead of

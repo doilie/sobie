@@ -1,4 +1,8 @@
 import { HistoryList, type HistoryEntry } from "@/components/more/history-list";
+import {
+  RecentSpending,
+  type RecentSpendingDay,
+} from "@/components/more/recent-spending";
 import { formatMoney, type Money } from "@/lib/engine/money";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,7 +37,7 @@ export default async function HistoryPage() {
       )
       .order("occurred_at", { ascending: false })
       .order("created_at", { ascending: false }),
-    supabase.from("envelopes").select("id, name"),
+    supabase.from("envelopes").select("id, name, kind"),
     supabase.from("accounts").select("id, name"),
     supabase.from("categories").select("id, name"),
     supabase
@@ -79,6 +83,40 @@ export default async function HistoryPage() {
     };
   });
 
+  // T114: folded in from Spend - a compact digest of the most recent spendable-envelope activity,
+  // above the full searchable list below it. `transactions` is already newest-first.
+  const spendableEnvelopeIds = new Set(
+    (envelopes ?? []).filter((e) => e.kind === "spendable").map((e) => e.id),
+  );
+  const recentRows = (transactions ?? [])
+    .filter((t) => spendableEnvelopeIds.has(t.envelope_id))
+    .slice(0, 10);
+  const recentDays: RecentSpendingDay[] = [];
+  for (const row of recentRows) {
+    const label = [
+      row.description,
+      row.category_id ? categoryNameById.get(row.category_id) : undefined,
+      accountNameById.get(row.account_id),
+    ]
+      .filter(Boolean)
+      .join(" \u00b7 ");
+    const dateLabel = formatDayLabel(row.occurred_at, today);
+    let day = recentDays.find((d) => d.dateLabel === dateLabel);
+    if (!day) {
+      day = { dateLabel, entries: [] };
+      recentDays.push(day);
+    }
+    day.entries.push({
+      id: row.id,
+      label,
+      amountFormatted: formatAnyMoney({
+        amountMinor: row.amount,
+        currency: row.currency,
+      }),
+      negative: row.amount < 0,
+    });
+  }
+
   return (
     <div
       style={{
@@ -89,6 +127,7 @@ export default async function HistoryPage() {
       }}
     >
       <h1 style={{ margin: 0, fontSize: "20px", fontWeight: 700 }}>History</h1>
+      <RecentSpending days={recentDays} />
       <HistoryList entries={entries} />
     </div>
   );

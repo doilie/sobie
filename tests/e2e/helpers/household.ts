@@ -278,6 +278,68 @@ export async function seedFundEnvelopePair(
   };
 }
 
+export type FundEnvelopeTwoAccounts = {
+  fromAccountId: string;
+  toAccountId: string;
+  envelopeId: string;
+  fundedAmountMinor: number;
+};
+
+// Seeds one fund envelope holding money in two different accounts - the minimum to test EN-6's
+// moveBetweenAccounts (a successful move and the insufficient-balance refusal), mirroring
+// seedFundEnvelopePair's shape but varying the account instead of the envelope.
+export async function seedFundEnvelopeTwoAccounts(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<FundEnvelopeTwoAccounts> {
+  const { accountId: fromAccountId, envelopeId } = await seedFundEnvelope(
+    admin,
+    householdId,
+  );
+
+  const { data: bank } = await admin
+    .from("banks")
+    .select("id")
+    .eq("household_id", householdId)
+    .single()
+    .throwOnError();
+
+  const { data: toAccount } = await admin
+    .from("accounts")
+    .insert({
+      household_id: householdId,
+      bank_id: bank!.id,
+      name: "BPI",
+      currency: "PHP",
+      liquidity: "liquid",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  const fundedAmountMinor = 5_000_00;
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: new Date().toISOString().slice(0, 10),
+      envelope_id: envelopeId,
+      account_id: fromAccountId,
+      amount: fundedAmountMinor,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  return {
+    fromAccountId,
+    toAccountId: toAccount!.id,
+    envelopeId,
+    fundedAmountMinor,
+  };
+}
+
 export type CardWithCharge = {
   cardId: string;
   cardName: string;
@@ -341,4 +403,90 @@ export async function seedOpenPayroll(
     .throwOnError();
 
   return { payrollId: payroll!.id };
+}
+
+function isoDaysFromToday(offsetDays: number): string {
+  return new Date(Date.now() + offsetDays * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+export type PendingRollover = {
+  fromEnvelopeId: string;
+  toEnvelopeId: string;
+  accountId: string;
+  fundedAmountMinor: number;
+  previousPeriodEnd: string;
+};
+
+// Seeds a just-ended spending period with one spendable envelope rolling its leftover into
+// another (SP-3/SP-4) - three payroll dates (20 days ago, 5 days ago, 25 days from now) so
+// "today" falls inside the current period and the previous one has already closed, the minimum
+// the Budget screen's Rollover action (T113) needs to have something to offer.
+export async function seedPendingRollover(
+  admin: SupabaseClient,
+  householdId: string,
+): Promise<PendingRollover> {
+  const { accountId, envelopeId: fromEnvelopeId } =
+    await seedSpendableHousehold(admin, householdId);
+
+  const { data: group } = await admin
+    .from("envelope_groups")
+    .select("id")
+    .eq("household_id", householdId)
+    .single()
+    .throwOnError();
+
+  const { data: toEnvelope } = await admin
+    .from("envelopes")
+    .insert({
+      household_id: householdId,
+      group_id: group!.id,
+      name: "Next month",
+      kind: "spendable",
+    })
+    .select("id")
+    .single()
+    .throwOnError();
+
+  await admin
+    .from("envelopes")
+    .update({ rolls_into_envelope_id: toEnvelope!.id })
+    .eq("id", fromEnvelopeId)
+    .throwOnError();
+
+  const previousPayDate = isoDaysFromToday(-20);
+  const currentPayDate = isoDaysFromToday(-5);
+  const nextPayDate = isoDaysFromToday(25);
+  await admin
+    .from("payrolls")
+    .insert([
+      { household_id: householdId, pay_date: previousPayDate },
+      { household_id: householdId, pay_date: currentPayDate },
+      { household_id: householdId, pay_date: nextPayDate },
+    ])
+    .throwOnError();
+
+  const fundedAmountMinor = 1_000_00;
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: previousPayDate,
+      envelope_id: fromEnvelopeId,
+      account_id: accountId,
+      amount: fundedAmountMinor,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  return {
+    fromEnvelopeId,
+    toEnvelopeId: toEnvelope!.id,
+    accountId,
+    fundedAmountMinor,
+    previousPeriodEnd: isoDaysFromToday(-6),
+  };
 }

@@ -14,9 +14,9 @@ Sobie is an envelope budgeting web app (PWA) for phone and desktop. v1 covers on
 
 | Area | In v1 | Later |
 | --- | --- | --- |
-| Spend | Spendable envelopes, per-day allowance, projection, rollover with confirm screen, add money, recent spending | Spending patterns |
-| Envelopes | Envelopes holding money in several accounts, pending (future) envelopes, moves between envelopes | |
-| Payroll budget | Payroll dates, income, budget items, sections, leftover to a spendable, move to actual, transfers checklist, budget lock | |
+| Envelopes | Envelopes holding money in several accounts, pending (future) envelopes, moves between envelopes, per-day allowance and projection for spendable envelopes, a recent-spending digest on the History screen | Spending patterns |
+| Payroll budget | Payroll dates, income, budget items, sections, leftover to a spendable, move to actual, transfers checklist, budget lock, rollover with confirm screen | |
+| Advance budget | Budget items that stage payroll money in an Advance Budget envelope before it releases into a spendable on a schedule, and a spendable forecast that looks ahead to that release | |
 | Cards | Charges, installments, monthly repeats, Decide later, statements (billed + building up), allocate, mark as paid, per-payroll card budget, CSV export | Advance payments for installments |
 | Money | Accounts and funds views, multiple currencies with your own rates | Fetched exchange rates |
 | Account | Google sign-in, display name, time zone, export, optional import, sign out, delete account (30-day grace) | Shared household budgets with roles |
@@ -31,11 +31,11 @@ As the owner, I set up my banks, accounts (each in a currency) and envelopes, an
 
 **Why this priority**: Every other feature reads balances from the ledger. Without it nothing else can be correct.
 
-**Independent Test**: Create accounts and envelopes, record money in and out, and check the Accounts and Stash tabs' totals and each envelope's per-account amounts. Run the September 2026 answer key and compare balances to the centavo.
+**Independent Test**: Create accounts and envelopes, record money in and out, and check the Accounts and Envelopes tabs' totals and each envelope's per-account amounts. Run the September 2026 answer key and compare balances to the centavo.
 
 **Acceptance Scenarios**:
 
-1. **Given** Emergency holds ₱25,000 in BDO Optimum and ₱40,000 in BPI, **When** I open Stash, **Then** Emergency shows ₱65,000.00 with both accounts listed (EN-1).
+1. **Given** Emergency holds ₱25,000 in BDO Optimum and ₱40,000 in BPI, **When** I open Envelopes, **Then** Emergency shows ₱65,000.00 with both accounts listed (EN-1).
 2. **Given** a JPY account with 0 decimals and a rate of ₱0.39, **When** it holds ¥12,000, **Then** it shows ¥12,000 and counts ₱4,680.00 in peso totals (EN-3).
 3. **Given** the September 2026 fixtures, **When** the engine replays them, **Then** every account and envelope balance equals the spreadsheet's month-end figure.
 
@@ -51,7 +51,7 @@ As the owner, I see how much I can spend per day, log spending from an envelope 
 
 **Acceptance Scenarios**:
 
-1. **Given** Daily ₱1,650 and Dining ₱750 with 3 days left, **When** I open Spend, **Then** it shows ₱800.00/day (SP-1).
+1. **Given** Daily ₱1,650 and Dining ₱750 with 3 days left, **When** I open Envelopes, **Then** it shows ₱800.00/day (SP-1).
 2. **Given** I spend ₱240 from Daily in GCash, **When** I save, **Then** Daily and GCash each drop by ₱240 and the toast offers Undo (SP-5).
 3. **Given** a Dec 30 payroll and the next on Jan 15, **When** periods are built, **Then** they split into Dec 30–31 and Jan 1–14 and December's leftover carries into January (SP-3).
 
@@ -101,7 +101,21 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 
 1. **Given** a new Google user, **When** they sign in, **Then** they land on the setup guide with an empty private household (AC-1).
 2. **Given** a deleted account, **When** the user signs in on day 10, **Then** everything is restored; after day 30 they start fresh (AC-5).
-3. **Given** a returning user who already has at least one bank set up, **When** they sign in, **Then** they land on Spend, the app's home screen (AC-1).
+3. **Given** a returning user who already has at least one bank set up, **When** they sign in, **Then** they land on Envelopes, the app's home screen (AC-1).
+
+### User Story 6 - Advance budget envelopes (Priority: P3)
+
+As the owner, a budget item can target an Advance Budget envelope instead of a spendable directly, so a payroll's planned allocations don't all land in a spendable envelope at once; each advance-budgeted amount releases into its target spendable envelope on a schedule, and the spendable forecast looks ahead to that release before it arrives.
+
+**Why this priority**: Extends payroll budgeting (P3) with how a monthly payroll's money actually gets staged; the daily forecast (P2) needs to see it coming.
+
+**Independent Test**: Move a payroll to actual with a budget item targeting an Advance Budget envelope, confirm the money lands there and not in its eventual spendable; advance past the release date and confirm it moves into the target spendable and account; check the forecast sees it before release.
+
+**Acceptance Scenarios**:
+
+1. **Given** a payroll moved to actual with ₱7,500 budgeted to an Advance Budget envelope releasing into Daily after 15 days, **When** I check Daily right after moving to actual, **Then** Daily is unchanged and the Advance Budget envelope holds ₱7,500 (AB-1).
+2. **Given** that ₱7,500 is due to release on Jan 15, **When** today becomes Jan 15, **Then** it moves from the Advance Budget envelope into Daily in the same account (AB-2).
+3. **Given** ₱7,500 sitting in Advance Budget with 10 days left before release, **When** I open Envelopes, **Then** the forecast for the period it lands in includes that ₱7,500, net of anything already earmarked in that period's not-yet-moved budget, while today's per-day figure is unaffected (AB-3).
 
 ### Edge Cases
 
@@ -112,10 +126,12 @@ As a new user, I sign in with Google, get a private empty budget, set my name an
 - Deleting a currency that is the base or still used by an account is refused (EN-4).
 - A new household starts with no currencies; the Setup guide offers adding one before an account can be created, since an account needs an existing currency to reference (EN-3).
 - Adding money (SP-6) can target any envelope, fund included, not only a spendable one, so a fund envelope can be seeded with its first balance with nothing to move from yet (EN-1).
-- The Stash screen's "move between envelopes" is available with no payroll set up; it only needs an envelope with a balance and another envelope in the same account (EN-2).
+- The Envelopes screen's "move between envelopes" is available with no payroll set up; it only needs an envelope with a balance and another envelope in the same account (EN-2).
+- A fund row's Move icon disables whichever of its two tabs doesn't apply - "Between accounts" needs the envelope to hold money in at least two accounts, "To envelope" needs at least one other envelope - and opens on the other tab when one is disabled (EN-6).
 - Offline: screens say the app is offline and block saves.
 - A dropdown for picking an existing item (card, envelope, account, category, bank, budget item) with no text typed shows every option; typed text that matches nothing shows no options (UX-1).
 - Typing a category name that already exists, compared without regard to case or surrounding spaces, picks the existing category instead of creating a duplicate (UX-2).
+- A budget item can target an Advance Budget envelope only once that envelope already names its release target spendable envelope (AB-1).
 
 ## Requirements *(mandatory)*
 
@@ -143,7 +159,8 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 | EN-2 | Moving money between envelopes keeps each account's total unchanged unless a bank transfer is recorded. | Moving ₱1,000 from Savings to Travel in the same account changes no account total. |
 | EN-3 | Each currency has a symbol, a rate to pesos you type in, and 0 to 3 decimals. | A JPY account with 0 decimals shows ¥12,000 and converts at your rate. |
 | EN-4 | The base currency and any currency used by an account cannot be deleted. | Deleting PHP or a used USD is refused with a reason. |
-| EN-5 | The Accounts tab lists accounts by bank and the Stash tab lists funds by envelope group, totalled in pesos. | Liquid, long-term and invested totals equal the sum of their accounts. |
+| EN-5 | The Accounts tab lists accounts by bank and the Envelopes tab lists funds by envelope group, totalled in pesos. | Liquid, long-term and invested totals equal the sum of their accounts. |
+| EN-6 | Moving money between two accounts within the same envelope keeps the envelope's total unchanged; both accounts must share a currency. | Moving ₱1,000 from Wallet to GCash within Daily changes no envelope total; a PHP-to-USD move is refused. |
 
 #### Payroll budget
 
@@ -155,6 +172,14 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 | PB-4 | Once moved, a payroll's budget items are locked. | Editing an amount on a moved payroll is refused. |
 | PB-5 | A payroll's date can be changed by you when payday moves. | Changing Dec 30 to Dec 29 moves its availability and card coverage. |
 | PB-6 | Card bill items form the payroll's card budget, shared by all cards, covering charges up to each card's next cut-off. | Dec 15's budget covers charges until each card's first cut-off after Dec 15. |
+
+#### Advance budget
+
+| ID | Rule | Acceptance check |
+| --- | --- | --- |
+| AB-1 | A budget item can target an Advance Budget envelope instead of a spendable; moving to actual (PB-3) fills it the same way as any other target, without touching its eventual spendable destination. | Moving to actual with ₱7,500 budgeted to an Advance Budget envelope leaves the target spendable unchanged and the Advance Budget envelope holds ₱7,500. |
+| AB-2 | An Advance Budget envelope names the spendable envelope it releases into and a release offset in days from the triggering payroll date (default 15); once that date arrives, its balance per account moves into that spendable envelope in the same account. | ₱7,500 that entered on a Dec 30 payroll with a 15-day offset releases into Daily on Jan 14. |
+| AB-3 | The spendable forecast (SP-1) looks ahead one period at a time: a period's projected daily rate adds any Advance Budget money due to release within it, net of amounts already earmarked in that period's own not-yet-moved payroll budget; the current period's rate is unaffected by money not yet released. | ₱7,500 not yet released doesn't change today's per-day figure, but the period it lands in shows a higher projected per-day rate. |
 
 #### Cards
 
@@ -175,7 +200,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 
 | ID | Rule | Acceptance check |
 | --- | --- | --- |
-| AC-1 | Sign-in is Google only; a first sign-in creates a private household. A household with no banks yet lands on the setup guide; everyone else lands on Spend, the app's home screen. | A new Google user lands on the setup guide with empty data; a returning user lands on Spend. |
+| AC-1 | Sign-in is Google only; a first sign-in creates a private household. A household with no banks yet lands on the setup guide; everyone else lands on Envelopes, the app's home screen. | A new Google user lands on the setup guide with empty data; a returning user lands on Envelopes. |
 | AC-2 | You can change your display name and time zone; email comes from Google. | Switching to Asia/Tokyo shows dates in Tokyo time; stored dates are unchanged. |
 | AC-3 | Export everything gives one CSV of all transactions. | Row count equals ledger transactions. |
 | AC-4 | Import from the spreadsheet is optional and never runs by itself. | A new account starts empty. |
@@ -193,7 +218,7 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 - **Household**: owns every record; one per Google user in v1.
 - **Account**: a bank account with a currency and a type (liquid, long-term, invested).
 - **Currency**: code, symbol, user-entered rate to pesos, decimals 0–3.
-- **Envelope**: spendable or fund, optionally pending until a start date; its money is keyed by (envelope, account).
+- **Envelope**: spendable, fund, or advance budget (names the spendable envelope it releases into and a release offset in days from the triggering payroll date), optionally pending until a start date; its money is keyed by (envelope, account).
 - **Payroll**: a date and income lines; locked once moved to actual.
 - **Budget item**: belongs to a payroll section; targets an envelope, a card bill (card budget) or a spendable.
 - **Credit card**: cut-off day and due offset.
@@ -203,18 +228,17 @@ Rule IDs are cited by tests and commits. Each has an acceptance check a test mus
 
 ## UI
 
-The prototype is the visual reference. Below 900 px wide navigation is a bottom bar (Spend · Cards · Budget · Accounts · Stash · More); at 900 px and above it is a dark sidebar. T103 split the prototype's single combined Money tab into Accounts and a fund-envelopes tab (named "Envelopes" by T103, renamed "Stash" by T104), so that tab and its icon are a deviation from the prototype rather than a copy of it - everything else still matches. All amounts show the currency's decimals. Every action that moves money shows a toast with Undo.
+The prototype is the visual reference. Below 900 px wide navigation is a bottom bar (Cards · Budget · Accounts · Envelopes · More); at 900 px and above it is a dark sidebar. T103 split the prototype's single combined Money tab into Accounts and a fund-envelopes tab (named "Envelopes" by T103, renamed "Stash" by T104, renamed back to "Envelopes" by T109 once it grew to cover every envelope kind, not just funds), so that tab and its icon are a deviation from the prototype rather than a copy of it; T114 retired the prototype's own Spend tab once T110-T113 had moved everything it held onto Envelopes, Budget and History, making Envelopes the app's home screen in its place - everything else still matches. All amounts show the currency's decimals. Every action that moves money shows a toast with Undo.
 
 | Screen | Holds | Main actions |
 | --- | --- | --- |
 | Sign in | Logo, Continue with Google | Sign in |
-| Spend | Per-day hero with mood mascot and projection, spendable envelope tiles with per-account rows, recent spending by day | Add transaction, add money, log spending, roll over |
 | Cards | Rust hero (Paid from / By pay account, payroll Left or Used), statements to pay, building up, charges with card filter, colour legend behind an i button | Add card charge, allocate, mark as paid, charges table, export CSV |
-| Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist | Edit amounts, add item, reorder sections, move to actual |
+| Budget | Payroll switcher, income, sections with items, leftover bar, transfers checklist, a rollover confirm screen when a spending period just ended | Edit amounts, add item, reorder sections, move to actual, roll over, add payday (when none is set yet) |
 | Accounts | Totals by liquidity, accounts grouped by bank | Add bank, add account |
-| Stash | Totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as chips right in the listing | Add money, add expense (per fund or per fund+account), move between envelopes, tap a fund for its full transaction history |
-| More | History, Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
-| Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): add transaction, card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
+| Envelopes | Per-day spendable hero with mood mascot and projection, totals by liquidity and fund group, funds grouped by envelope group, each fund's per-account balances as plain subtotal lines, four action icons per fund row, a read-only Spendable section below the fund groups listing every spendable envelope and its per-account balances | Add money, add expense (with category), move (between the fund's own accounts, or to another envelope), view transactions - all four scoped to the fund row's own envelope, plus the screen-wide add money, add expense and move between envelopes, add payday (when none is set yet) |
+| More | History (a recent-spending digest by day above the full searchable list), Installments, Setup, Account | Search history, edit settings, currencies, export, sign out, delete account |
+| Forms (sheets) | Pop-up forms that slide up over the screen (centred dialogs on wide screens): card charge, allocate, budget item, explain, rollover | Save, delete, undo by toast |
 
 ## Success Criteria *(mandatory)*
 

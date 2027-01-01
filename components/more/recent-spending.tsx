@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { cardStyle } from "@/components/money/styles";
 
 export type RecentSpendingEntry = {
@@ -13,6 +12,8 @@ export type RecentSpendingDay = {
   entries: RecentSpendingEntry[];
 };
 
+// T114: this used to sit on Spend with a "See all" link to here, the History screen - folded in
+// directly now that both live in the same place, above the full searchable list below it.
 export function RecentSpending({ days }: { days: RecentSpendingDay[] }) {
   return (
     <div
@@ -24,23 +25,9 @@ export function RecentSpending({ days }: { days: RecentSpendingDay[] }) {
         gap: "14px",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
-          Recent spending
-        </h2>
-        <Link
-          href="/more/history"
-          style={{ fontSize: "13px", fontWeight: 700, color: "#123D33" }}
-        >
-          See all
-        </Link>
-      </div>
+      <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
+        Recent spending
+      </h2>
       {days.length === 0 ? (
         <p style={{ margin: 0, color: "#5B6661" }}>No spending yet.</p>
       ) : (
