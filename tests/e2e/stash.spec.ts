@@ -231,7 +231,8 @@ test("tapping a fund's account row logs an expense for that account (EN-1)", asy
   try {
     await page.goto(`${baseURL}/stash`);
     await page.getByRole("button", { name: "Emergency" }).click();
-    await page.getByRole("button", { name: "BDO Optimum" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "BDO Optimum" }).click();
     await page.getByRole("tab", { name: "Add expense" }).click();
     await page.getByRole("spinbutton", { name: "Amount" }).fill("1000");
     await page.getByRole("button", { name: "Save" }).click();
@@ -246,6 +247,49 @@ test("tapping a fund's account row logs an expense for that account (EN-1)", asy
     expect(spendRow?.envelope_id).toBe(envelopeId);
     expect(spendRow?.account_id).toBe(accountId);
     expect(spendRow?.amount).toBe(-100000);
+  } finally {
+    await deleteTestUser(admin, userId);
+  }
+});
+
+// EN-1: an envelope's per-account chip also shows right in the Stash group listing (T107) - no
+// need to tap into the fund's detail sheet first.
+test("a fund's account chip in the Stash listing adds money without opening the fund first (EN-1)", async ({
+  page,
+  baseURL,
+}) => {
+  const { admin, userId, householdId } = await signInNewUser(page, baseURL!);
+  const { accountId, envelopeId } = await seedFundEnvelope(admin, householdId);
+  await admin
+    .from("transactions")
+    .insert({
+      household_id: householdId,
+      occurred_at: "2026-06-01",
+      envelope_id: envelopeId,
+      account_id: accountId,
+      amount: 5_000_00,
+      currency: "PHP",
+      kind: "add_money",
+      description: "Starting balance",
+    })
+    .throwOnError();
+
+  try {
+    await page.goto(`${baseURL}/stash`);
+    await page.getByRole("button", { name: "BDO Optimum" }).click();
+    await page.getByRole("spinbutton", { name: "Amount" }).fill("2000");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toContainText("Money added.");
+
+    const { data: addRows } = await admin
+      .from("transactions")
+      .select("envelope_id, account_id, amount, kind")
+      .eq("household_id", householdId)
+      .eq("kind", "add_money");
+    expect(addRows).toHaveLength(2);
+    const newRow = addRows!.find((r) => r.amount === 200000);
+    expect(newRow?.envelope_id).toBe(envelopeId);
+    expect(newRow?.account_id).toBe(accountId);
   } finally {
     await deleteTestUser(admin, userId);
   }
