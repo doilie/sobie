@@ -285,3 +285,82 @@ describe("planMoveToActual (PB-2, PB-3)", () => {
     expect(intoC).toBe(700_000);
   });
 });
+
+describe("planMoveToActual stamps releaseOn for future_spendable fills (FS-1)", () => {
+  it("stamps releaseOn as payrollDate + the envelope's offset when one is mapped", () => {
+    const income: IncomeLine[] = [
+      { name: "Salary", amount: php(1_000_000), accountId: "acc-1" },
+    ];
+    const items: BudgetItem[] = [
+      {
+        id: "i1",
+        amount: php(750_000),
+        targetKind: "future_spendable",
+        targetEnvelopeId: "env-fs",
+        accountId: "acc-1",
+      },
+    ];
+    const plan = planMoveToActual(
+      income,
+      items,
+      "env-leftover",
+      "acc-1",
+      {},
+      "2026-12-30",
+      { "env-fs": 15 },
+    );
+
+    expect(plan.envelopeFills).toContainEqual({
+      envelopeId: "env-fs",
+      accountId: "acc-1",
+      amount: php(750_000),
+      releaseOn: "2027-01-14",
+    });
+  });
+
+  it("leaves releaseOn unset on an ordinary envelope fill not in the offset map", () => {
+    const income: IncomeLine[] = [
+      { name: "Salary", amount: php(1_000_000), accountId: "acc-1" },
+    ];
+    const items: BudgetItem[] = [
+      {
+        id: "i1",
+        amount: php(600_000),
+        targetKind: "envelope",
+        targetEnvelopeId: "env-1",
+        accountId: "acc-1",
+      },
+    ];
+    const plan = planMoveToActual(
+      income,
+      items,
+      "env-leftover",
+      "acc-1",
+      {},
+      "2026-12-30",
+      { "env-fs": 15 },
+    );
+
+    const fill = plan.envelopeFills.find((f) => f.envelopeId === "env-1");
+    expect(fill?.releaseOn).toBeUndefined();
+  });
+
+  it("leaves releaseOn unset when no payrollDate is given at all", () => {
+    const income: IncomeLine[] = [
+      { name: "Salary", amount: php(1_000_000), accountId: "acc-1" },
+    ];
+    const items: BudgetItem[] = [
+      {
+        id: "i1",
+        amount: php(750_000),
+        targetKind: "future_spendable",
+        targetEnvelopeId: "env-fs",
+        accountId: "acc-1",
+      },
+    ];
+    const plan = planMoveToActual(income, items, "env-leftover", "acc-1");
+
+    const fill = plan.envelopeFills.find((f) => f.envelopeId === "env-fs");
+    expect(fill?.releaseOn).toBeUndefined();
+  });
+});
