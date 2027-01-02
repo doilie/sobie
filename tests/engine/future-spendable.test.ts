@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Money } from "@/lib/engine/money";
-import { planRelease } from "@/lib/engine/future-spendable";
+import {
+  pendingFutureSpendableBalances,
+  planRelease,
+} from "@/lib/engine/future-spendable";
 
 function php(amountMinor: number): Money {
   return { amountMinor, currency: "PHP" };
@@ -65,5 +68,61 @@ describe("planRelease (FS-2)", () => {
       { accountId: "acc-bdo", amount: php(500_000), toAccountId: "acc-bdo" },
     ]);
     expect(writes[0].linkKey).toBe(writes[1].linkKey);
+  });
+});
+
+describe("pendingFutureSpendableBalances (FS-3)", () => {
+  it("returns a fill unchanged when nothing's been released", () => {
+    const result = pendingFutureSpendableBalances(
+      [{ envelopeId: "env-fs", releaseOn: "2027-02-05", amount: php(750_000) }],
+      [],
+    );
+    expect(result).toEqual([{ releaseOn: "2027-02-05", amount: php(750_000) }]);
+  });
+
+  it("drops a fill that's been fully released", () => {
+    const result = pendingFutureSpendableBalances(
+      [{ envelopeId: "env-fs", releaseOn: "2027-02-05", amount: php(750_000) }],
+      [{ envelopeId: "env-fs", amount: php(750_000) }],
+    );
+    expect(result).toEqual([]);
+  });
+
+  it("nets a partial release against that fill", () => {
+    const result = pendingFutureSpendableBalances(
+      [{ envelopeId: "env-fs", releaseOn: "2027-02-05", amount: php(750_000) }],
+      [{ envelopeId: "env-fs", amount: php(300_000) }],
+    );
+    expect(result).toEqual([{ releaseOn: "2027-02-05", amount: php(450_000) }]);
+  });
+
+  it("consumes the earliest planned release first across two fills", () => {
+    const result = pendingFutureSpendableBalances(
+      [
+        { envelopeId: "env-fs", releaseOn: "2027-03-01", amount: php(200_000) },
+        { envelopeId: "env-fs", releaseOn: "2027-02-05", amount: php(100_000) },
+      ],
+      [{ envelopeId: "env-fs", amount: php(150_000) }],
+    );
+    expect(result).toEqual([{ releaseOn: "2027-03-01", amount: php(150_000) }]);
+  });
+
+  it("keeps envelopes independent", () => {
+    const result = pendingFutureSpendableBalances(
+      [
+        {
+          envelopeId: "env-fs-a",
+          releaseOn: "2027-02-05",
+          amount: php(100_000),
+        },
+        {
+          envelopeId: "env-fs-b",
+          releaseOn: "2027-02-05",
+          amount: php(200_000),
+        },
+      ],
+      [{ envelopeId: "env-fs-a", amount: php(100_000) }],
+    );
+    expect(result).toEqual([{ releaseOn: "2027-02-05", amount: php(200_000) }]);
   });
 });

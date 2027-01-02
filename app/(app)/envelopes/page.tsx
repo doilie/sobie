@@ -10,6 +10,7 @@ import { cardStyle } from "@/components/money/styles";
 import type { HistoryEntry } from "@/components/more/history-list";
 import { AddPaydayButton } from "@/components/spend/AddPaydayButton";
 import { SpendHero, type SpendHeroData } from "@/components/spend/SpendHero";
+import { pendingFutureSpendableBalances } from "@/lib/engine/future-spendable";
 import {
   envelopeAccountBreakdown,
   envelopeBalance,
@@ -26,6 +27,7 @@ import {
   isEnvelopePending,
   mood,
   perDayAllowance,
+  projectedAllowance,
   type SpendingPeriod,
 } from "@/lib/engine/periods";
 import { createClient } from "@/lib/supabase/server";
@@ -80,12 +82,15 @@ export default async function EnvelopesPage() {
     supabase
       .from("transactions")
       .select(
-        "id, account_id, envelope_id, amount, currency, occurred_at, created_at, description, category_id",
+        "id, account_id, envelope_id, amount, currency, occurred_at, created_at, description, category_id, kind, release_on",
       ),
     supabase.from("envelope_groups").select("id, name, sort").order("sort"),
     supabase.from("envelopes").select("id, group_id, name, kind, starts_on"),
     supabase.from("categories").select("id, name"),
-    supabase.from("payrolls").select("pay_date").order("pay_date"),
+    supabase
+      .from("payrolls")
+      .select("id, pay_date, moved_at")
+      .order("pay_date"),
     supabase.from("settings").select("low_daily_threshold").maybeSingle(),
   ]);
 
@@ -255,6 +260,51 @@ export default async function EnvelopesPage() {
     (payrolls ?? []).map((p) => ({ date: p.pay_date })),
     today,
   );
+
+  // FS-3: every future_spendable envelope's not-yet-released, release_on-dated balance feeds the
+  // next period's projection below - fills come from payroll_fill transactions this envelope
+  // kind gets stamped with (T121), netted against what's already been manually released (FS-2),
+  // oldest planned release first (lib/engine/future-spendable.ts's pendingFutureSpendableBalances).
+  const futureSpendableEnvelopeIds = new Set(
+    (envelopes ?? [])
+      .filter((e) => e.kind === "future_spendable")
+      .map((e) => e.id),
+  );
+  const fsFills = (transactions ?? [])
+    .filter(
+      (t) =>
+        t.kind === "payroll_fill" &&
+        t.release_on !== null &&
+        futureSpendableEnvelopeIds.has(t.envelope_id ?? ""),
+    )
+    .map((t) => ({
+      envelopeId: t.envelope_id as string,
+      releaseOn: t.release_on as string,
+      amount: { amountMinor: t.amount, currency: t.currency },
+    }));
+  const releasedByEnvelope = new Map<string, number>();
+  for (const t of transactions ?? []) {
+    if (
+      t.kind === "future_spendable_release" &&
+      t.amount < 0 &&
+      futureSpendableEnvelopeIds.has(t.envelope_id ?? "")
+    ) {
+      const envelopeId = t.envelope_id as string;
+      releasedByEnvelope.set(
+        envelopeId,
+        (releasedByEnvelope.get(envelopeId) ?? 0) - t.amount,
+      );
+    }
+  }
+  const fsReleased = Array.from(
+    releasedByEnvelope,
+    ([envelopeId, amountMinor]) => ({
+      envelopeId,
+      amount: { amountMinor, currency: "PHP" },
+    }),
+  );
+  const pendingReleases = pendingFutureSpendableBalances(fsFills, fsReleased);
+
   let heroData: SpendHeroData | null = null;
   try {
     const period = currentPeriod(periods, today);
@@ -263,12 +313,62 @@ export default async function EnvelopesPage() {
       amountMinor: settings?.low_daily_threshold ?? 0,
       currency: "PHP",
     };
+
+    let nextPeriodData: SpendHeroData["nextPeriod"] = null;
+    const periodIndex = periods.findIndex(
+      (p) => p.start === period.start && p.end === period.end,
+    );
+    const nextPeriod = periods[periodIndex + 1];
+    if (nextPeriod) {
+      const baselineTotal = balancesForAllowance
+        .filter((b) => !b.pending)
+        .reduce((sum, b) => sum + b.balance.amountMinor, 0);
+
+      // FS-3: "net of amounts already earmarked in that period's own not-yet-moved payroll
+      // budget" - if the payroll starting this period hasn't moved to actual yet, its whole
+      // budgeted total (every item, across every section) is still just a plan, not settled
+      // money, so it's subtracted back out of the projection until it actually moves.
+      const nextPayroll = (payrolls ?? []).find(
+        (p) => p.pay_date === nextPeriod.start,
+      );
+      let notYetMovedBudgetMinor = 0;
+      if (nextPayroll && !nextPayroll.moved_at) {
+        const { data: sections } = await supabase
+          .from("budget_sections")
+          .select("id")
+          .eq("payroll_id", nextPayroll.id);
+        const sectionIds = (sections ?? []).map((s) => s.id);
+        if (sectionIds.length > 0) {
+          const { data: items } = await supabase
+            .from("budget_items")
+            .select("amount")
+            .in("section_id", sectionIds);
+          notYetMovedBudgetMinor = (items ?? []).reduce(
+            (sum, i) => sum + i.amount,
+            0,
+          );
+        }
+      }
+
+      const projected = projectedAllowance(
+        nextPeriod,
+        { amountMinor: baselineTotal, currency: "PHP" },
+        pendingReleases,
+        { amountMinor: notYetMovedBudgetMinor, currency: "PHP" },
+      );
+      nextPeriodData = {
+        perDayFormatted: money(projected.amountMinor),
+        periodLabel: formatPeriodLabel(nextPeriod),
+      };
+    }
+
     heroData = {
       mood: mood(perDay, threshold),
       perDayFormatted: money(perDay.amountMinor),
       periodLabel: formatPeriodLabel(period),
       daysElapsed: daysBetweenISO(period.start, today),
       daysTotal: daysBetweenISO(period.start, period.end) + 1,
+      nextPeriod: nextPeriodData,
     };
   } catch {
     heroData = null;
