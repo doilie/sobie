@@ -161,7 +161,7 @@ function amountModeTabStyle(mode: Mode, selected: boolean) {
   if (!selected) return secondaryButtonStyle;
   return {
     ...primaryButtonStyle,
-    background: mode === "add_money" ? "#3D6F40" : "#2E2A25",
+    background: mode === "add_money" ? "#2A6350" : "#2A2730",
     color: "#FFFFFF",
   };
 }
