@@ -4,6 +4,7 @@ export type SpendHeroData = {
   periodLabel: string;
   daysElapsed: number;
   daysTotal: number;
+  nextPeriod: { perDayFormatted: string; periodLabel: string } | null;
 };
 
 const MOOD_INK: Record<SpendHeroData["mood"], string> = {
@@ -160,6 +161,46 @@ export function SpendHero({ data }: { data: SpendHeroData }) {
           {data.periodLabel}
         </span>
       </div>
+      {data.nextPeriod ? (
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "baseline",
+            gap: "8px",
+            paddingTop: "10px",
+            borderTop: "1px solid rgba(255,255,255,0.22)",
+          }}
+        >
+          <span
+            style={{
+              fontSize: "12px",
+              fontWeight: 600,
+              color: "rgba(255,255,255,0.75)",
+            }}
+          >
+            Then {data.nextPeriod.periodLabel}
+          </span>
+          <span
+            style={{
+              fontFamily: "'Fredoka', Inter, sans-serif",
+              fontSize: "16px",
+              fontWeight: 600,
+            }}
+          >
+            {data.nextPeriod.perDayFormatted}
+            <span
+              style={{
+                fontSize: "12px",
+                fontWeight: 700,
+                color: "rgba(255,255,255,0.75)",
+              }}
+            >
+              /day
+            </span>
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
