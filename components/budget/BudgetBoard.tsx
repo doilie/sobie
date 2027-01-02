@@ -82,14 +82,14 @@ type Account = { id: string; name: string };
 type Envelope = { id: string; name: string; kind: string };
 
 const COLOR_SWATCH: Record<string, string> = {
-  Green: "#3F8D5B",
-  Indigo: "#5B5FC7",
-  Rust: "#B5543A",
-  Teal: "#2E8B8B",
-  Plum: "#8A4F8E",
-  Gold: "#C79B2E",
-  Forest: "#355E3B",
-  Berry: "#9B2C5C",
+  Green: "#B9CBA0",
+  Indigo: "#A3AEDD",
+  Rust: "#E3A6A6",
+  Teal: "#8FC3BE",
+  Plum: "#B79BC4",
+  Gold: "#F0C37E",
+  Forest: "#7FA583",
+  Berry: "#CE8AA6",
 };
 
 function formatDate(iso: string): string {
@@ -585,7 +585,7 @@ export function BudgetBoard({
       </div>
 
       {moved && (
-        <div style={{ ...cardStyle, padding: "12px 16px", color: "#5B6661" }}>
+        <div style={{ ...cardStyle, padding: "12px 16px", color: "#8A8F8B" }}>
           This payroll is locked - it has already been moved to actual.
           {withinUndoWindow && (
             <button
@@ -645,7 +645,7 @@ export function BudgetBoard({
         }}
       >
         <div>
-          <div style={{ fontSize: "13px", color: "#5B6661" }}>Leftover</div>
+          <div style={{ fontSize: "13px", color: "#8A8F8B" }}>Leftover</div>
           <div style={{ fontSize: "22px", fontWeight: 700 }}>
             {money(leftoverMinor)}
           </div>
@@ -698,7 +698,7 @@ export function BudgetBoard({
           )}
         </div>
         {income.length === 0 && (
-          <p style={{ color: "#5B6661", margin: 0 }}>No income lines yet.</p>
+          <p style={{ color: "#8A8F8B", margin: 0 }}>No income lines yet.</p>
         )}
         {income.map((line) => (
           <button
@@ -749,7 +749,7 @@ export function BudgetBoard({
           </button>
         </div>
         {futureSpendableEnvelopes.length === 0 && (
-          <p style={{ color: "#5B6661", margin: 0 }}>
+          <p style={{ color: "#8A8F8B", margin: 0 }}>
             No Future Spendable envelopes yet.
           </p>
         )}
@@ -845,7 +845,7 @@ export function BudgetBoard({
             </div>
           </div>
           {section.items.length === 0 && (
-            <p style={{ color: "#5B6661", margin: 0 }}>No items yet.</p>
+            <p style={{ color: "#8A8F8B", margin: 0 }}>No items yet.</p>
           )}
           {section.items.map((item) => (
             <button
