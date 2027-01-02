@@ -33,7 +33,7 @@ Every business rule (IDs SP-, EN-, PB-, CC-, AC- in the spec) has unit tests wri
 
 ## Technology and Constraints
 
-- Next.js (App Router) + React + TypeScript, installable as a PWA; Tailwind theme (Fredoka for numbers and headings, Inter for text), color palette as currently approved by the owner (Sage & Honey as of 2027-01-01 - see `specs/002-sage-honey-retheme/`).
+- Next.js (App Router) + React + TypeScript, installable as a PWA; Tailwind theme (Fredoka for numbers and headings, Inter for text), color palette as currently approved by the owner (Blush & Lavender as of 2027-01-02 - see `specs/003-blush-lavender-retheme/`).
 - Supabase: Postgres, Google sign-in only, row-level security. Separate dev and prod projects.
 - Hosting: Vercel. Online only in v1.
 - Tests: Vitest (unit and answer key), Playwright (end-to-end), run in CI on every pull request.
@@ -56,5 +56,9 @@ This constitution supersedes all other practices. Amendments need the owner's ap
   Constraints (kept Fredoka/Inter typography) - the owner approved moving to the Sage & Honey
   palette (`specs/002-sage-honey-retheme/`), and the old line would have been flatly wrong once
   that feature ships.
+- **2027-01-02**: updated the Technology and Constraints color-palette reference from Sage & Honey
+  to Blush & Lavender (`specs/003-blush-lavender-retheme/`) - the owner found Sage & Honey read too
+  close to the app's old amber/green scheme once it shipped to staging, and approved a new blended
+  palette in its place.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-30 | **Last Amended**: 2027-01-01
+**Version**: 1.2.0 | **Ratified**: 2026-12-30 | **Last Amended**: 2027-01-02
