@@ -38,3 +38,54 @@ export function planRelease(
   });
   return writes;
 }
+
+export type FutureSpendableFill = {
+  envelopeId: string;
+  releaseOn: string;
+  amount: Money;
+};
+
+export type FutureSpendableReleased = {
+  envelopeId: string;
+  amount: Money;
+};
+
+// FS-3: a release can be partial (FS-2's line amounts default to the full balance but aren't
+// locked to it), so the forecast can't just trust each fill's original amount - it nets out
+// what's already been released, oldest planned release first (the order money actually becomes
+// due), so two fills for the same envelope never together show more "still pending" than what's
+// truly left in it.
+export function pendingFutureSpendableBalances(
+  fills: FutureSpendableFill[],
+  released: FutureSpendableReleased[],
+): { releaseOn: string; amount: Money }[] {
+  const releasedByEnvelope = new Map(
+    released.map((r) => [r.envelopeId, r.amount.amountMinor]),
+  );
+  const fillsByEnvelope = new Map<string, FutureSpendableFill[]>();
+  for (const fill of fills) {
+    const list = fillsByEnvelope.get(fill.envelopeId) ?? [];
+    list.push(fill);
+    fillsByEnvelope.set(fill.envelopeId, list);
+  }
+
+  const result: { releaseOn: string; amount: Money }[] = [];
+  for (const [envelopeId, envelopeFills] of fillsByEnvelope) {
+    let remainingToConsume = releasedByEnvelope.get(envelopeId) ?? 0;
+    const sorted = [...envelopeFills].sort((a, b) =>
+      a.releaseOn.localeCompare(b.releaseOn),
+    );
+    for (const fill of sorted) {
+      const consumed = Math.min(remainingToConsume, fill.amount.amountMinor);
+      remainingToConsume -= consumed;
+      const amountMinor = fill.amount.amountMinor - consumed;
+      if (amountMinor > 0) {
+        result.push({
+          releaseOn: fill.releaseOn,
+          amount: { amountMinor, currency: fill.amount.currency },
+        });
+      }
+    }
+  }
+  return result;
+}
