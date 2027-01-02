@@ -17,28 +17,28 @@ grouped by the area of the codebase they touch rather than by separate stories.
 
 ## Phase 2: Sage & Honey colors (US1)
 
-- [ ] T002 [P] [US1] Update `app/globals.css`'s `@theme` token block to the new hex values
+- [X] T002 [P] [US1] Update `app/globals.css`'s `@theme` token block to the new hex values
   (research.md §1/§2): `--color-cream`, `--color-cream-border`, `--color-ink`,
   `--color-ink-strong`, `--color-ink-muted`, `--color-border`, `--color-border-soft`,
   `--color-gold`/`--color-gold-ink`, `--color-green`/`--color-green-light`/`--color-green-bright`,
   `--color-danger`/`--color-danger-strong`, and all 8 `--color-cat-*` tokens.
-- [ ] T003 [P] [US1] Update `components/money/styles.ts`'s `cardStyle`, `inputStyle`,
+- [X] T003 [P] [US1] Update `components/money/styles.ts`'s `cardStyle`, `inputStyle`,
   `labelStyle`, `primaryButtonStyle`, and `secondaryButtonStyle` hex values to match research.md §1.
-- [ ] T004 [P] [US1] Update `lib/budget-colors.ts` and `components/budget/BudgetBoard.tsx`'s
+- [X] T004 [P] [US1] Update `lib/budget-colors.ts` and `components/budget/BudgetBoard.tsx`'s
   `COLOR_SWATCH` map to the 8 new section-color hex values (research.md §2), keeping every
   existing color *name* unchanged.
-- [ ] T005 [P] [US1] Update `components/spend/SpendHero.tsx`'s mascot colors to the new
+- [X] T005 [P] [US1] Update `components/spend/SpendHero.tsx`'s mascot colors to the new
   background/accent pair, without changing the mascot's shape or expressions.
-- [ ] T006 [P] [US1] Update shell chrome colors in `components/shell/AppShell.tsx`,
+- [X] T006 [P] [US1] Update shell chrome colors in `components/shell/AppShell.tsx`,
   `components/shell/FormSheet.tsx`, `components/shell/Nav.tsx`, `components/shell/Toast.tsx`,
   and `components/shell/offline-banner.tsx` to research.md §1's new values.
-- [ ] T007 [P] [US1] Update the remaining screens' inline colors to research.md §1's new
+- [X] T007 [P] [US1] Update the remaining screens' inline colors to research.md §1's new
   money-in/money-out/text/border values: `components/cards/CoverageLegend.tsx`,
   `components/cards/StatementRow.tsx`, `components/more/history-list.tsx`,
   `components/more/recent-spending.tsx`, `components/account/delete-account-sheet.tsx`,
   `components/shared/combobox.tsx`, `components/money/EnvelopesView.tsx`, and
   `components/spend/rollover-sheet.tsx`.
-- [ ] T008 [US1] Update `app/layout.tsx`'s metadata theme color and `public/manifest.json`'s
+- [X] T008 [US1] Update `app/layout.tsx`'s metadata theme color and `public/manifest.json`'s
   `theme_color`/`background_color` to the new background/accent (research.md §1).
 
 ## Phase 3: Polish

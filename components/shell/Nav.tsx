@@ -21,14 +21,14 @@ export function Nav({
         gap: "4px",
         padding: "24px 16px",
         boxSizing: "border-box",
-        background: "#1B1B1F",
+        background: "#2E2A25",
       }
     : {
         order: 2,
         flexShrink: 0,
         display: "flex",
         background: "#FFFFFF",
-        borderTop: "1px solid #E4E1D8",
+        borderTop: "1px solid #E4DFD3",
         padding: "2px 4px",
       };
 
@@ -44,11 +44,11 @@ export function Nav({
           }}
         >
           <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-            <rect width="34" height="34" rx="10" fill="#F2B544" />
+            <rect width="34" height="34" rx="10" fill="#F0C37E" />
             <path
               d="M9 12h16v11H9z M9 12l8 6 8-6"
               fill="none"
-              stroke="#1B1B1F"
+              stroke="#2E2A25"
               strokeWidth={2}
               strokeLinejoin="round"
             />
@@ -82,8 +82,8 @@ export function Nav({
               fontSize: "14px",
               fontWeight: 600,
               textAlign: "left",
-              background: on ? "#F2B544" : "transparent",
-              color: on ? "#1B1B1F" : "rgba(255,255,255,0.78)",
+              background: on ? "#F0C37E" : "transparent",
+              color: on ? "#2E2A25" : "rgba(255,255,255,0.78)",
             }
           : {
               flex: 1,
@@ -99,7 +99,7 @@ export function Nav({
               fontFamily: "inherit",
               fontSize: "11px",
               fontWeight: on ? 700 : 600,
-              color: on ? "#1B1B1F" : "#5B6661",
+              color: on ? "#2E2A25" : "#8A8F8B",
             };
         return (
           <button

@@ -161,7 +161,7 @@ function amountModeTabStyle(mode: Mode, selected: boolean) {
   if (!selected) return secondaryButtonStyle;
   return {
     ...primaryButtonStyle,
-    background: mode === "add_money" ? "#166A52" : "#1B1B1F",
+    background: mode === "add_money" ? "#3D6F40" : "#2E2A25",
     color: "#FFFFFF",
   };
 }
@@ -666,7 +666,7 @@ export function EnvelopesView({
                   display: "flex",
                   justifyContent: "space-between",
                   fontSize: "13px",
-                  color: "#5B6661",
+                  color: "#8A8F8B",
                 }}
               >
                 <span>{account.accountName}</span>
@@ -688,7 +688,7 @@ export function EnvelopesView({
       onSave: closeSheet,
       children:
         envelope.transactions.length === 0 ? (
-          <p style={{ margin: 0, color: "#5B6661" }}>No transactions yet.</p>
+          <p style={{ margin: 0, color: "#8A8F8B" }}>No transactions yet.</p>
         ) : (
           <HistoryList entries={envelope.transactions} />
         ),
@@ -724,7 +724,7 @@ export function EnvelopesView({
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           {spendableEnvelopes.map(renderEnvelopeRow)}
           {spendableEnvelopes.length === 0 && (
-            <p style={{ color: "#5B6661" }}>No spendable envelopes yet.</p>
+            <p style={{ color: "#8A8F8B" }}>No spendable envelopes yet.</p>
           )}
         </div>
       </div>
@@ -746,7 +746,7 @@ export function EnvelopesView({
           </div>
         ))}
         {groups.length === 0 && (
-          <p style={{ color: "#5B6661" }}>No envelopes yet.</p>
+          <p style={{ color: "#8A8F8B" }}>No envelopes yet.</p>
         )}
       </div>
     </div>
