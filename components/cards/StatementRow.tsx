@@ -4,13 +4,13 @@ import { cardStyle } from "@/components/money/styles";
 export type CoverageTotals = { ready: number; future: number; none: number };
 
 const COVERAGE_COLOR = {
-  ready: "#4F8F52",
+  ready: "#357A5F",
   future: "transparent",
-  none: "repeating-linear-gradient(135deg, #C15B43 0 4px, #F6E2DB 4px 8px)",
+  none: "repeating-linear-gradient(135deg, #B5503F 0 4px, #F6E0DC 4px 8px)",
 } as const;
 const COVERAGE_BORDER = {
   ready: "none",
-  future: "2px solid #4F8F52",
+  future: "2px solid #357A5F",
   none: "none",
 } as const;
 
@@ -48,9 +48,9 @@ export function CoverageBar({ totals }: { totals: CoverageTotals }) {
 export type DueTone = "ok" | "soon" | "late";
 
 const DUE_TONE_STYLE: Record<DueTone, { background: string; color: string }> = {
-  ok: { background: "#DCEAD7", color: "#3D6F40" },
+  ok: { background: "#DCEEE4", color: "#2A6350" },
   soon: { background: "#FBEBC4", color: "#7A5410" },
-  late: { background: "#F6E2DB", color: "#A84934" },
+  late: { background: "#F6E0DC", color: "#9A4433" },
 };
 
 export function StatementRow({
@@ -119,7 +119,7 @@ export function StatementRow({
       </span>
       <CoverageBar totals={coverage} />
       {notAllocatedFormatted && (
-        <span style={{ fontSize: "12px", fontWeight: 700, color: "#A84934" }}>
+        <span style={{ fontSize: "12px", fontWeight: 700, color: "#9A4433" }}>
           {notAllocatedFormatted} not allocated · Allocate first
         </span>
       )}
