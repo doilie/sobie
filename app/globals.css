@@ -1,40 +1,40 @@
 @import "tailwindcss";
 
 @theme {
-  /* Sage & Honey surface tokens (specs/002-sage-honey-retheme/research.md §1) */
-  --color-cream: #faf8f2;
-  --color-cream-border: #f1ebdd;
-  --color-ink: #3a3630;
-  --color-ink-strong: #2e2a25;
+  /* Blush & Lavender surface tokens (specs/003-blush-lavender-retheme/research.md §1) */
+  --color-cream: #faf7f8;
+  --color-cream-border: #f0e6ea;
+  --color-ink: #3c3942;
+  --color-ink-strong: #2a2730;
   --color-ink-muted: #8a8f8b;
-  --color-border: #e4dfd3;
+  --color-border: #e8e1e3;
   --color-border-soft: #ece7dc;
 
-  --color-gold: #f0c37e;
-  --color-gold-ink: #4a3413;
+  --color-gold: #e0b3d1;
+  --color-gold-ink: #4a2f42;
 
-  --color-green: #3d6f40;
-  --color-green-light: #dcead7;
-  --color-green-bright: #4f8f52;
-  --color-mint: #bfe0c2;
+  --color-green: #2a6350;
+  --color-green-light: #dceee4;
+  --color-green-bright: #357a5f;
+  --color-mint: #bee0d3;
 
-  --color-rust: #9b4631;
-  --color-rust-light: #f6e2db;
+  --color-rust: #8c4030;
+  --color-rust-light: #f6e0dc;
 
-  --color-danger: #c15b43;
-  --color-danger-strong: #a84934;
+  --color-danger: #b5503f;
+  --color-danger-strong: #9a4433;
   --color-warn-bg: #fbebc4;
   --color-warn-ink: #7a5410;
 
-  /* Categorical palette (budget sections, spend categories) - specs/002-sage-honey-retheme/research.md §2 */
-  --color-cat-green: #b9cba0;
-  --color-cat-indigo: #a3aedd;
-  --color-cat-rust: #e3a6a6;
-  --color-cat-teal: #8fc3be;
-  --color-cat-plum: #b79bc4;
-  --color-cat-ochre: #f0c37e;
-  --color-cat-forest: #7fa583;
-  --color-cat-berry: #ce8aa6;
+  /* Categorical palette (budget sections, spend categories) - specs/003-blush-lavender-retheme/research.md §2 */
+  --color-cat-green: #a8dac8;
+  --color-cat-indigo: #c9b3e3;
+  --color-cat-rust: #f5b7a0;
+  --color-cat-teal: #a8cde8;
+  --color-cat-plum: #cd9ec6;
+  --color-cat-ochre: #f0d895;
+  --color-cat-forest: #afd1b1;
+  --color-cat-berry: #dc9ab9;
   --color-cat-slate: #4a5560;
 
   --font-heading: var(--font-fredoka), ui-sans-serif, system-ui, sans-serif;
