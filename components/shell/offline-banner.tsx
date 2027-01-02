@@ -56,7 +56,7 @@ export function OfflineBanner() {
         textAlign: "center",
         fontSize: "13px",
         fontWeight: 600,
-        background: "#A3301F",
+        background: "#C15B43",
         color: "#FFFFFF",
       }}
     >

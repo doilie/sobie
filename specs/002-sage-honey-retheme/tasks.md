@@ -29,7 +29,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
   existing color *name* unchanged.
 - [X] T005 [P] [US1] Update `components/spend/SpendHero.tsx`'s mascot colors to the new
   background/accent pair, without changing the mascot's shape or expressions.
-- [ ] T006 [P] [US1] Update shell chrome colors in `components/shell/AppShell.tsx`,
+- [X] T006 [P] [US1] Update shell chrome colors in `components/shell/AppShell.tsx`,
   `components/shell/FormSheet.tsx`, `components/shell/Nav.tsx`, `components/shell/Toast.tsx`,
   and `components/shell/offline-banner.tsx` to research.md §1's new values.
 - [ ] T007 [P] [US1] Update the remaining screens' inline colors to research.md §1's new
