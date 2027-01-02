@@ -82,14 +82,14 @@ type Account = { id: string; name: string };
 type Envelope = { id: string; name: string; kind: string };
 
 const COLOR_SWATCH: Record<string, string> = {
-  Green: "#B9CBA0",
-  Indigo: "#A3AEDD",
-  Rust: "#E3A6A6",
-  Teal: "#8FC3BE",
-  Plum: "#B79BC4",
-  Gold: "#F0C37E",
-  Forest: "#7FA583",
-  Berry: "#CE8AA6",
+  Green: "#A8DAC8",
+  Indigo: "#C9B3E3",
+  Rust: "#F5B7A0",
+  Teal: "#A8CDE8",
+  Plum: "#CD9EC6",
+  Gold: "#F0D895",
+  Forest: "#AFD1B1",
+  Berry: "#DC9AB9",
 };
 
 function formatDate(iso: string): string {
