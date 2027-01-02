@@ -32,7 +32,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
 - [X] T006 [P] [US1] Update shell chrome colors in `components/shell/AppShell.tsx`,
   `components/shell/FormSheet.tsx`, `components/shell/Nav.tsx`, `components/shell/Toast.tsx`,
   and `components/shell/offline-banner.tsx` to research.md §1's new values.
-- [ ] T007 [P] [US1] Update the remaining screens' inline colors to research.md §1's new
+- [X] T007 [P] [US1] Update the remaining screens' inline colors to research.md §1's new
   money-in/money-out/text/border values: `components/cards/CoverageLegend.tsx`,
   `components/cards/StatementRow.tsx`, `components/more/history-list.tsx`,
   `components/more/recent-spending.tsx`, `components/account/delete-account-sheet.tsx`,

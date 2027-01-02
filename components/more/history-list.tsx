@@ -45,7 +45,7 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
         style={inputStyle}
       />
       {days.length === 0 ? (
-        <p style={{ margin: 0, color: "#5B6661" }}>No matching transactions.</p>
+        <p style={{ margin: 0, color: "#8A8F8B" }}>No matching transactions.</p>
       ) : (
         days.map((day) => (
           <div
@@ -53,7 +53,7 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
             style={{ display: "flex", flexDirection: "column", gap: "8px" }}
           >
             <span
-              style={{ fontSize: "12px", fontWeight: 700, color: "#5B6661" }}
+              style={{ fontSize: "12px", fontWeight: 700, color: "#8A8F8B" }}
             >
               {day.dateLabel}
             </span>
@@ -80,7 +80,7 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
                     <span style={{ overflowWrap: "anywhere" }}>
                       {entry.primary}
                     </span>
-                    <span style={{ fontSize: "12px", color: "#5B6661" }}>
+                    <span style={{ fontSize: "12px", color: "#8A8F8B" }}>
                       {entry.secondary}
                     </span>
                   </span>
@@ -88,7 +88,7 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
                     style={{
                       fontWeight: 700,
                       whiteSpace: "nowrap",
-                      color: entry.negative ? "#16211D" : "#166A52",
+                      color: entry.negative ? "#3A3630" : "#3D6F40",
                     }}
                   >
                     {entry.amountFormatted}
