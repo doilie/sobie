@@ -38,7 +38,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
   `components/more/recent-spending.tsx`, `components/account/delete-account-sheet.tsx`,
   `components/shared/combobox.tsx`, `components/money/EnvelopesView.tsx`, and
   `components/spend/rollover-sheet.tsx`.
-- [ ] T008 [US1] Update `app/layout.tsx`'s metadata theme color and `public/manifest.json`'s
+- [X] T008 [US1] Update `app/layout.tsx`'s metadata theme color and `public/manifest.json`'s
   `theme_color`/`background_color` to the new background/accent (research.md §1).
 
 ## Phase 3: Polish
