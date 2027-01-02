@@ -43,7 +43,7 @@ grouped by the area of the codebase they touch rather than by separate stories.
 
 ## Phase 3: Polish
 
-- [ ] T009 Regenerate `tests/e2e/shell.spec.ts-snapshots/*.png` (`npx playwright test
+- [X] T009 Regenerate `tests/e2e/shell.spec.ts-snapshots/*.png` (`npx playwright test
   tests/e2e/shell.spec.ts --update-snapshots`) and run `quickstart.md`'s full validation
   (automated checks + the five-screen manual walk-through) to confirm no surface was missed.
 
