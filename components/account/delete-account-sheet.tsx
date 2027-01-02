@@ -46,7 +46,7 @@ export function DeleteAccountSheet() {
     <button
       type="button"
       onClick={() => openConfirm()}
-      style={{ ...secondaryButtonStyle, color: "#C15B43", width: "100%" }}
+      style={{ ...secondaryButtonStyle, color: "#B5503F", width: "100%" }}
     >
       Delete account
     </button>

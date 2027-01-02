@@ -88,7 +88,7 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
                     style={{
                       fontWeight: 700,
                       whiteSpace: "nowrap",
-                      color: entry.negative ? "#3A3630" : "#3D6F40",
+                      color: entry.negative ? "#3C3942" : "#2A6350",
                     }}
                   >
                     {entry.amountFormatted}

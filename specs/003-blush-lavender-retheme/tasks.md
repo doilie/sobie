@@ -17,6 +17,13 @@ grouped by the area of the codebase they touch rather than by separate stories.
 
 ## Phase 2: Blush & Lavender colors (US1)
 
+- [X] T001a Verify, before any money-in/money-out hex lands anywhere, that the colors actually
+  meet FR-005's WCAG AA floor (>=4.5:1 against white) via the relative-luminance formula
+  (`L = 0.2126R+0.7152G+0.0722B` in linearized sRGB, contrast `(L1+0.05)/(L2+0.05)`) - not just
+  eyeballed, since a flat per-channel average of the two source directions' money-in/money-out
+  swatches (`#57A782`/`#DD847B`) computed to only ~2.9:1/~4.4:1, short of the floor. Darkened
+  along the same blended hue to `#357A5F`/`#B5503F` (>=5:1 each) before T002 used them - see
+  research.md §1's note for the full computation.
 - [X] T002 [P] [US1] Update `app/globals.css`'s `@theme` token block to the new hex values
   (research.md §1/§2): `--color-cream`, `--color-cream-border`, `--color-ink`,
   `--color-ink-strong`, `--color-ink-muted`, `--color-border`, `--color-border-soft`,

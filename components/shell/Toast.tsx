@@ -25,7 +25,7 @@ export function Toast({
         gap: "10px",
         padding: "14px 18px",
         borderRadius: "18px",
-        background: "#2E2A25",
+        background: "#2A2730",
         color: "#FFFFFF",
         fontSize: "14px",
         fontWeight: 600,
@@ -38,7 +38,7 @@ export function Toast({
         viewBox="0 0 24 24"
         aria-hidden="true"
         fill="none"
-        stroke="#F0C37E"
+        stroke="#E0B3D1"
         strokeWidth={2.4}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -56,8 +56,8 @@ export function Toast({
             padding: "0 14px",
             border: 0,
             borderRadius: "12px",
-            background: "#F0C37E",
-            color: "#2E2A25",
+            background: "#E0B3D1",
+            color: "#2A2730",
             fontFamily: "inherit",
             fontSize: "13px",
             fontWeight: 700,
