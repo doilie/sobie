@@ -73,7 +73,7 @@ export function FormSheet({
         position: "absolute",
         inset: 0,
         zIndex: 5,
-        background: "rgba(46,42,37,0.55)",
+        background: "rgba(42,39,48,0.55)",
         display: "flex",
         flexDirection: "column",
         justifyContent: wide ? "center" : "flex-end",
@@ -99,7 +99,7 @@ export function FormSheet({
           display: "flex",
           flexDirection: "column",
           gap: "18px",
-          boxShadow: "0 24px 60px rgba(46,42,37,0.25)",
+          boxShadow: "0 24px 60px rgba(42,39,48,0.25)",
         }}
       >
         <div
@@ -130,8 +130,8 @@ export function FormSheet({
               flexShrink: 0,
               border: 0,
               borderRadius: "22px",
-              background: "#F1EBDD",
-              color: "#3A3630",
+              background: "#F0E6EA",
+              color: "#3C3942",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -163,9 +163,9 @@ export function FormSheet({
             role="alert"
             style={{
               fontSize: "13px",
-              color: "#C15B43",
+              color: "#B5503F",
               fontWeight: 600,
-              background: "#F6E2DB",
+              background: "#F6E0DC",
               borderRadius: "12px",
               padding: "10px 14px",
             }}
@@ -191,7 +191,7 @@ export function FormSheet({
               minHeight: "52px",
               border: 0,
               borderRadius: "14px",
-              background: "#2E2A25",
+              background: "#2A2730",
               color: "#FFFFFF",
               fontFamily: "inherit",
               fontSize: "15px",
@@ -211,7 +211,7 @@ export function FormSheet({
                 minHeight: "44px",
                 border: 0,
                 background: "transparent",
-                color: "#C15B43",
+                color: "#B5503F",
                 fontFamily: "inherit",
                 fontWeight: 600,
                 cursor: offline ? "not-allowed" : "pointer",

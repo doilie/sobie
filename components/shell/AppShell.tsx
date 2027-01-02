@@ -27,8 +27,8 @@ export function AppShell({
     height: "100vh",
     position: "relative",
     overflow: "hidden",
-    background: "#FAF8F2",
-    color: "#3A3630",
+    background: "#FAF7F8",
+    color: "#3C3942",
     fontFamily: "Inter, system-ui, sans-serif",
   };
 
