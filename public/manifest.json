@@ -5,8 +5,8 @@
   "start_url": "/money",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FAF8F2",
-  "theme_color": "#F0C37E",
+  "background_color": "#FAF7F8",
+  "theme_color": "#E0B3D1",
   "orientation": "portrait-primary",
   "icons": [
     {
